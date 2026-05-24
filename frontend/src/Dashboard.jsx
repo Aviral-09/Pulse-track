@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import {
     Activity,
@@ -8,7 +8,9 @@ import {
     Info,
     Settings,
     LineChart as LineChartIcon,
-    RotateCcw
+    RotateCcw,
+    TrendingUp,
+    Sparkles
 } from 'lucide-react';
 
 import AppShell from './components/AppShell';
@@ -20,80 +22,160 @@ import EventTable from './components/EventTable';
 import DemoActions from './components/DemoActions';
 import SegmentationView from './components/SegmentationView';
 import RetentionView from './components/RetentionView';
-import DocsView from './components/DocsView';
 import CohortsView from './components/CohortsView';
+import SDKGate, { isSdkInstalled, markSdkInstalled } from './components/SDKGate';
 
 import { useAnalytics } from './hooks/useAnalytics';
 import { analytics } from './sdk/analytics';
 
+/* ─── Shared glass card wrapper ─────────────────────────────────────────────── */
+const GlassCard = ({ children, className = '', onMouseMove, style = {} }) => (
+    <div
+        className={`relative overflow-hidden rounded-2xl border group transition-all duration-500 ${className}`}
+        onMouseMove={onMouseMove}
+        style={{
+            background: 'rgba(10,14,23,0.6)',
+            backdropFilter: 'blur(20px)',
+            borderColor: 'rgba(255,255,255,0.06)',
+            boxShadow: '0 4px 30px rgba(0,0,0,0.3)',
+            ...style,
+        }}
+    >
+        {/* Top edge shimmer on hover */}
+        <div className="absolute top-0 left-0 right-0 h-px opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+            style={{ background: 'linear-gradient(90deg, transparent, rgba(59,130,246,0.3), transparent)' }} />
+        {children}
+    </div>
+);
+
+/* ─── Section header ─────────────────────────────────────────────────────────── */
+const SectionLabel = ({ children, badge }) => (
+    <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
+        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">{children}</h3>
+        {badge && (
+            <span className="text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border"
+                style={{ color: '#60a5fa', borderColor: 'rgba(59,130,246,0.2)', background: 'rgba(59,130,246,0.08)' }}>
+                {badge}
+            </span>
+        )}
+    </div>
+);
+
+/* ─── Mouse glow overlay ─────────────────────────────────────────────────────── */
+const MouseGlow = ({ color = 'rgba(59,130,246,0.06)', size = 500 }) => (
+    <div
+        className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+        style={{ background: `radial-gradient(${size}px circle at var(--mouse-x,50%) var(--mouse-y,50%), ${color}, transparent 70%)` }}
+    />
+);
+
+/* ─── Background decoration ─────────────────────────────────────────────────── */
+const BgDecorations = () => (
+    <>
+        {/* Dot grid */}
+        <div className="fixed inset-0 pointer-events-none z-0"
+            style={{ background: 'linear-gradient(to right,rgba(255,255,255,0.018) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,0.018) 1px,transparent 1px)', backgroundSize: '50px 50px' }} />
+        {/* Ambient glows */}
+        <div className="fixed top-[-10%] left-[30%] w-[700px] h-[700px] rounded-full pointer-events-none z-0"
+            style={{ background: 'radial-gradient(circle, rgba(29,78,216,0.08) 0%, transparent 70%)', filter: 'blur(0px)' }} />
+        <div className="fixed bottom-[-5%] right-[10%] w-[500px] h-[500px] rounded-full pointer-events-none z-0"
+            style={{ background: 'radial-gradient(circle, rgba(6,182,212,0.05) 0%, transparent 70%)' }} />
+    </>
+);
+
+/* ─── Empty / coming soon view ───────────────────────────────────────────────── */
+const ComingSoon = ({ icon: Icon, title, desc }) => (
+    <GlassCard className="flex flex-col items-center justify-center py-32 border-dashed animate-in zoom-in-95 duration-500">
+        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 border"
+            style={{ background: 'rgba(59,130,246,0.08)', borderColor: 'rgba(59,130,246,0.15)' }}>
+            <Icon size={28} className="text-blue-400" />
+        </div>
+        <h3 className="text-base font-extrabold text-white mb-2" style={{ fontFamily: "'Cabinet Grotesk', sans-serif" }}>{title}</h3>
+        <p className="text-sm text-slate-500 text-center max-w-xs">{desc}</p>
+    </GlassCard>
+);
+
+/* ─── Dashboard ──────────────────────────────────────────────────────────────── */
 const Dashboard = () => {
     const [projects, setProjects] = useState([]);
     const [selectedProject, setSelectedProject] = useState(null);
     const [timeRange, setTimeRange] = useState('24h');
-    const [selectedCohort, setSelectedCohort] = useState(''); // Global Cohort Filter
+    const [selectedCohort, setSelectedCohort] = useState('');
     const [activeTab, setActiveTab] = useState('overview');
+    const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+    const [sdkInstalled, setSdkInstalled] = useState(isSdkInstalled);
 
-    // Fetch projects on mount
-    useEffect(() => {
-        const loadProjects = async () => {
-            try {
-                const res = await axios.get('/api/v1/analytics/projects');
-                setProjects(res.data);
-                if (res.data.length > 0 && !selectedProject) {
-                    setSelectedProject(res.data[0]);
-                }
-            } catch (err) {
-                console.error('Failed to load projects', err);
-            }
-        };
-        loadProjects();
+    const handleSdkConfirm = () => { markSdkInstalled(); setSdkInstalled(true); };
+
+    const handleCardMouseMove = useCallback((e) => {
+        const { currentTarget, clientX, clientY } = e;
+        const rect = currentTarget.getBoundingClientRect();
+        currentTarget.style.setProperty('--mouse-x', `${clientX - rect.left}px`);
+        currentTarget.style.setProperty('--mouse-y', `${clientY - rect.top}px`);
     }, []);
 
-    // Re-initialize SDK when project changes for Demo purposes
+    useEffect(() => {
+        const mockProjects = [
+            { id: 1, name: 'Demo Project', public_key: '78aedd6a-99c8-46cd-a4ae-552dde245911', enabled_modules: ['events', 'funnel', 'retention', 'segmentation'] }
+        ];
+        setProjects(mockProjects);
+        setSelectedProject(mockProjects[0]);
+    }, []);
+
     useEffect(() => {
         if (selectedProject?.public_key) {
+            console.log('[Analytics] Initializing from selected project:', selectedProject.public_key);
             analytics.init(selectedProject.public_key);
+            
+            analytics.track('dashboard_opened', {
+                project_id: selectedProject.id,
+                project_name: selectedProject.name
+            });
+            console.log('[Analytics] Dashboard opened tracked');
         }
     }, [selectedProject]);
 
-    // Parse enabled modules from project
     const enabledModules = selectedProject?.enabled_modules
         ? (typeof selectedProject.enabled_modules === 'string'
             ? JSON.parse(selectedProject.enabled_modules)
             : selectedProject.enabled_modules)
-        : ['events', 'funnel', 'retention', 'segmentation']; // Fallback
+        : ['events', 'funnel', 'retention', 'segmentation'];
 
-    const {
-        overview,
-        events,
-        funnel,
-        retention,
-        segmentation,
-        loading,
-        conversionRate,
-        refetch,
-        fetchSegmentation
-    } = useAnalytics(selectedProject?.id, timeRange, 30000, enabledModules, selectedCohort);
+    const { overview, events, funnel, retention, segmentation, loading, conversionRate, refetch, fetchSegmentation } = useAnalytics(
+        selectedProject?.id, timeRange, 30000, enabledModules, selectedCohort
+    );
 
-    const isModuleEnabled = (module) => enabledModules.includes(module);
+    const isModuleEnabled = (m) => enabledModules.includes(m);
 
     const pageTitle = {
-        overview: 'Overview',
-        events: 'Real-time Events',
-        funnel: 'Conversion Funnel',
-        segmentation: 'Segmentation',
-        retention: 'Retention',
-        cohorts: 'User Cohorts',
-        docs: 'Knowledge Base',
-        logs: 'Audit Logs',
-        settings: 'System Config'
+        overview: 'Overview', events: 'Real-time Events', funnel: 'Conversion Funnel',
+        segmentation: 'Segmentation', retention: 'Retention', cohorts: 'User Cohorts',
+        logs: 'Audit Logs', settings: 'System Config'
     }[activeTab];
 
     return (
         <AppShell>
-            <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} enabledModules={enabledModules} />
+            <BgDecorations />
 
-            <main className="shared_container">
+            {/* SDK Gate */}
+            {!sdkInstalled && (
+                <SDKGate
+                    projectKey={selectedProject?.public_key}
+                    projectName={selectedProject?.name}
+                    projectId={selectedProject?.id}
+                    onConfirm={handleSdkConfirm}
+                />
+            )}
+
+            <Sidebar
+                activeTab={activeTab}
+                setActiveTab={setActiveTab}
+                enabledModules={enabledModules}
+                isOpen={isSidebarOpen}
+                onClose={() => setIsSidebarOpen(false)}
+            />
+
+            <main className="shared_container relative z-10">
                 <Topbar
                     pageTitle={pageTitle}
                     loading={loading}
@@ -105,201 +187,205 @@ const Dashboard = () => {
                     onTimeRangeChange={setTimeRange}
                     selectedCohort={selectedCohort}
                     onCohortChange={setSelectedCohort}
+                    onToggleSidebar={() => setIsSidebarOpen(p => !p)}
                 />
 
-                <div className="flex-1 overflow-y-auto p-6 md:p-8 scroll-smooth custom-scrollbar">
-                    <div className="max-w-7xl mx-auto">
+                <div className="flex-1 overflow-y-auto p-4 md:p-8 scroll-smooth" style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.08) transparent' }}>
+                    <div className="max-w-7xl mx-auto relative z-10">
+
                         {!selectedProject ? (
-                            <div className="h-full flex items-center justify-center py-20">
-                                <p className="text-[var(--text-secondary)] animate-pulse font-bold tracking-widest text-xs uppercase">Initializing Data Streams...</p>
+                            <div className="h-full flex items-center justify-center py-32">
+                                <div className="text-center">
+                                    <div className="w-10 h-10 rounded-full mx-auto mb-4 flex items-center justify-center"
+                                        style={{ background: 'linear-gradient(135deg,#3b82f6,#06b6d4)', boxShadow: '0 0 20px rgba(59,130,246,0.4)' }}>
+                                        <Zap size={16} className="text-white animate-pulse" />
+                                    </div>
+                                    <p className="text-slate-500 text-xs font-bold uppercase tracking-widest">Initializing Data Streams...</p>
+                                </div>
                             </div>
                         ) : (
                             <>
+                                {/* ── OVERVIEW ─────────────────────────────────────── */}
                                 {activeTab === 'overview' && (
                                     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                                        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+
+                                        {/* KPI row */}
+                                        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                                             {isModuleEnabled('events') && (
-                                                <StatCard
-                                                    title="Total Events"
-                                                    value={overview.total_events || 0}
-                                                    icon={Activity}
-                                                    change="+12.4%"
-                                                    subtitle={`${timeRange} window`}
-                                                />
+                                                <StatCard title="Total Events" value={overview.total_events || 0} icon={Activity} change="+12.4%" subtitle={`${timeRange} window`} glowColor="rgba(59,130,246,0.12)" />
                                             )}
                                             {isModuleEnabled('engagement') && (
-                                                <StatCard
-                                                    title="Unique Users"
-                                                    value={overview.unique_users || 0}
-                                                    icon={Users}
-                                                    change="+8.2%"
-                                                    subtitle="Distinct identity total"
-                                                />
+                                                <StatCard title="Unique Users" value={overview.unique_users || 0} icon={Users} change="+8.2%" subtitle="Distinct identity" glowColor="rgba(6,182,212,0.1)" />
                                             )}
                                             {isModuleEnabled('engagement') && (
-                                                <StatCard
-                                                    title="Active Users"
-                                                    value={overview.active_users_24h || 0}
-                                                    icon={Zap}
-                                                    change="+21%"
-                                                    subtitle="Last 24 hours"
-                                                />
+                                                <StatCard title="Active Users" value={overview.active_users_24h || 0} icon={Zap} change="+21%" subtitle="Last 24 hours" glowColor="rgba(99,102,241,0.1)" />
                                             )}
                                             {isModuleEnabled('funnel') && (
-                                                <StatCard
-                                                    title="Conversion %"
-                                                    value={conversionRate}
-                                                    icon={BarChart3}
-                                                    change={conversionRate > 5 ? '+2.1%' : '-0.5%'}
-                                                    subtitle="Funnel completion"
-                                                />
+                                                <StatCard title="Conversion %" value={conversionRate} icon={BarChart3} change={conversionRate > 5 ? '+2.1%' : '-0.5%'} subtitle="Funnel completion" glowColor="rgba(234,179,8,0.08)" />
                                             )}
                                         </section>
 
-                                        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                                        {/* Funnel + Simulator row */}
+                                        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                                             {isModuleEnabled('funnel') && (
-                                                <div className="lg:col-span-12 xl:col-span-8 dashboard-card">
-                                                    <div className="p-6 border-b border-[var(--border-normal)] flex items-center justify-between">
-                                                        <h3 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">Conversion Pipeline</h3>
-                                                        <span className="text-[10px] text-[var(--accent-primary)] font-bold border border-[var(--border-light)] px-2 py-1 rounded bg-[var(--bg-tertiary)]">IDENTITY-STITCHED</span>
-                                                    </div>
+                                                <GlassCard className="lg:col-span-8" onMouseMove={handleCardMouseMove}>
+                                                    <MouseGlow />
+                                                    <SectionLabel badge="Identity-Stitched">Conversion Pipeline</SectionLabel>
                                                     <FunnelView data={funnel} />
-                                                </div>
+                                                </GlassCard>
                                             )}
 
-                                            <div className="lg:col-span-12 xl:col-span-4 flex flex-col space-y-6">
-                                                <div className="dashboard-card p-6">
-                                                    <div className="flex items-center space-x-2 mb-4">
-                                                        <Zap size={16} className="text-[var(--accent-primary)]" />
-                                                        <h3 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">Event Simulator</h3>
+                                            <div className="lg:col-span-4 flex flex-col gap-5">
+                                                {/* Event Simulator */}
+                                                <GlassCard onMouseMove={handleCardMouseMove} className="flex-1">
+                                                    <MouseGlow />
+                                                    <SectionLabel>Event Simulator</SectionLabel>
+                                                    <div className="p-5">
+                                                        <DemoActions onTrack={refetch} />
                                                     </div>
-                                                    <DemoActions onTrack={refetch} />
-                                                </div>
+                                                </GlassCard>
 
-                                                <div className="dashboard-card p-6">
-                                                    <div className="flex items-start space-x-3">
-                                                        <Info size={18} className="text-[var(--text-secondary)] shrink-0 mt-0.5" />
+                                                {/* Identity Guard */}
+                                                <GlassCard onMouseMove={handleCardMouseMove}>
+                                                    <MouseGlow color="rgba(99,102,241,0.06)" />
+                                                    <div className="p-5 flex items-start gap-4">
+                                                        <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border"
+                                                            style={{ background: 'rgba(99,102,241,0.1)', borderColor: 'rgba(99,102,241,0.2)' }}>
+                                                            <Info size={15} className="text-indigo-400" />
+                                                        </div>
                                                         <div>
-                                                            <h4 className="text-sm font-bold text-[var(--text-primary)]">Identity Guard</h4>
-                                                            <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                                                                Anonymous events are automatically linked to users upon identification.
+                                                            <h4 className="text-sm font-bold text-white mb-1.5">Identity Guard</h4>
+                                                            <p className="text-xs text-slate-500 leading-relaxed">
+                                                                Anonymous events are automatically linked to users upon identification using a stitching algorithm.
                                                             </p>
                                                         </div>
                                                     </div>
-                                                </div>
+                                                </GlassCard>
                                             </div>
                                         </section>
 
+                                        {/* Live Stream */}
                                         {isModuleEnabled('events') && (
-                                            <section className="dashboard-card">
-                                                <div className="p-6 border-b border-[var(--border-normal)] flex items-center justify-between">
-                                                    <div className="flex items-center space-x-3">
-                                                        <BarChart3 size={18} className="text-[var(--text-secondary)]" />
-                                                        <h3 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">Live Stream</h3>
-                                                    </div>
-                                                </div>
+                                            <GlassCard onMouseMove={handleCardMouseMove}>
+                                                <MouseGlow />
+                                                <SectionLabel badge="Live">Event Stream</SectionLabel>
                                                 <EventTable events={events} />
-                                            </section>
+                                            </GlassCard>
                                         )}
                                     </div>
                                 )}
 
+                                {/* ── EVENTS TAB ──────────────────────────────────── */}
                                 {activeTab === 'events' && isModuleEnabled('events') && (
-                                    <div className="dashboard-card animate-in fade-in duration-300">
+                                    <GlassCard onMouseMove={handleCardMouseMove} className="animate-in fade-in duration-300">
+                                        <MouseGlow />
+                                        <SectionLabel badge="Live">Real-time Event Stream</SectionLabel>
                                         <EventTable events={events} />
-                                    </div>
+                                    </GlassCard>
                                 )}
 
+                                {/* ── FUNNEL TAB ──────────────────────────────────── */}
                                 {activeTab === 'funnel' && isModuleEnabled('funnel') && (
-                                    <div className="dashboard-card animate-in fade-in duration-300">
+                                    <GlassCard onMouseMove={handleCardMouseMove} className="animate-in fade-in duration-300">
+                                        <MouseGlow />
+                                        <SectionLabel badge="Identity-Stitched">Conversion Funnel</SectionLabel>
                                         <FunnelView data={funnel} />
-                                    </div>
+                                    </GlassCard>
                                 )}
 
+                                {/* ── SEGMENTATION ────────────────────────────────── */}
                                 {activeTab === 'segmentation' && isModuleEnabled('segmentation') && (
-                                    <SegmentationView
-                                        events={events}
-                                        fetchSegmentation={fetchSegmentation}
-                                        segmentation={segmentation}
-                                    />
+                                    <SegmentationView events={events} fetchSegmentation={fetchSegmentation} segmentation={segmentation} />
                                 )}
 
+                                {/* ── RETENTION ───────────────────────────────────── */}
                                 {activeTab === 'retention' && (
                                     <RetentionView retention={retention} />
                                 )}
 
+                                {/* ── COHORTS ─────────────────────────────────────── */}
                                 {activeTab === 'cohorts' && (
                                     <CohortsView projectId={selectedProject?.id} />
                                 )}
 
-                                {activeTab === 'docs' && <DocsView />}
-
-
-                                {(activeTab === 'logs') && (
-                                    <div className="flex flex-col items-center justify-center py-32 border border-[var(--border-normal)] border-dashed rounded-3xl animate-in zoom-in-95 duration-500 bg-[var(--bg-secondary)]">
-                                        <div className="w-16 h-16 bg-[var(--bg-tertiary)] rounded-full flex items-center justify-center mb-6">
-                                            <RotateCcw className="text-[var(--text-secondary)]" size={32} />
-                                        </div>
-                                        <h3 className="text-lg font-bold text-[var(--text-primary)]">System Logs</h3>
-                                        <p className="text-sm text-[var(--text-secondary)] mt-2">Access restricted to platform administrators.</p>
-                                    </div>
+                                {/* ── AUDIT LOGS ──────────────────────────────────── */}
+                                {activeTab === 'logs' && (
+                                    <ComingSoon
+                                        icon={RotateCcw}
+                                        title="Audit Logs"
+                                        desc="Access restricted to platform administrators. Contact your admin for access."
+                                    />
                                 )}
 
+                                {/* ── SETTINGS ────────────────────────────────────── */}
                                 {activeTab === 'settings' && (
-                                    <div className="max-w-2xl mx-auto space-y-8 animate-in fade-in duration-500">
-                                        <div className="dashboard-card p-8">
-                                            <header className="mb-8">
-                                                <div className="flex items-center space-x-3 mb-2">
-                                                    <Settings className="text-[var(--accent-primary)]" size={24} />
-                                                    <h2 className="text-xl font-bold text-[var(--text-primary)] tracking-tight">Module Configuration</h2>
+                                    <div className="max-w-2xl mx-auto animate-in fade-in duration-500">
+                                        <GlassCard>
+                                            <div className="p-8">
+                                                <div className="flex items-center gap-3 mb-2">
+                                                    <div className="w-10 h-10 rounded-xl flex items-center justify-center border"
+                                                        style={{ background: 'rgba(59,130,246,0.1)', borderColor: 'rgba(59,130,246,0.2)' }}>
+                                                        <Settings size={18} className="text-blue-400" />
+                                                    </div>
+                                                    <div>
+                                                        <h2 className="text-lg font-extrabold text-white" style={{ fontFamily: "'Cabinet Grotesk', sans-serif" }}>
+                                                            Module Configuration
+                                                        </h2>
+                                                        <p className="text-xs text-slate-500">
+                                                            Enable modules for {selectedProject.product_type || 'custom'} projects
+                                                        </p>
+                                                    </div>
                                                 </div>
-                                                <p className="text-sm text-[var(--text-secondary)]">
-                                                    Enable or disable analytics modules based on your product type ({selectedProject.product_type || 'custom'}).
-                                                </p>
-                                            </header>
+                                            </div>
 
-                                            <div className="space-y-4">
+                                            <div className="px-8 pb-8 space-y-3">
                                                 {[
-                                                    { id: 'events', label: 'Real-time Events', desc: 'Live event stream and debugging' },
-                                                    { id: 'funnel', label: 'Conversion Funnels', desc: 'Step-by-step conversion analysis' },
-                                                    { id: 'retention', label: 'Retention Cohorts', desc: 'User engagement over time' },
-                                                    { id: 'segmentation', label: 'Segmentation', desc: 'Breakdown by properties' },
-                                                    { id: 'revenue', label: 'Revenue Analytics', desc: 'Purchase and LTV tracking' },
-                                                    { id: 'engagement', label: 'Deep Engagement', desc: 'Session time and depth' },
+                                                    { id: 'events',       label: 'Real-time Events',     desc: 'Live event stream and debugging', color: '#3b82f6' },
+                                                    { id: 'funnel',       label: 'Conversion Funnels',   desc: 'Step-by-step conversion analysis', color: '#06b6d4' },
+                                                    { id: 'retention',    label: 'Retention Cohorts',    desc: 'User engagement over time', color: '#8b5cf6' },
+                                                    { id: 'segmentation', label: 'Segmentation',         desc: 'Breakdown by properties', color: '#f59e0b' },
+                                                    { id: 'revenue',      label: 'Revenue Analytics',    desc: 'Purchase and LTV tracking', color: '#10b981' },
+                                                    { id: 'engagement',   label: 'Deep Engagement',      desc: 'Session time and depth', color: '#ec4899' },
                                                 ].map((module) => {
                                                     const isEnabled = enabledModules.includes(module.id);
                                                     return (
-                                                        <div key={module.id} className={`flex items-start p-4 rounded-xl border transition-all ${isEnabled ? 'bg-[var(--bg-tertiary)] border-[var(--border-hover)]' : 'bg-[var(--bg-primary)] border-[var(--border-normal)]'}`}>
-                                                            <div className="flex-1">
-                                                                <h4 className={`text-sm font-bold ${isEnabled ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>{module.label}</h4>
-                                                                <p className="text-xs text-[var(--text-tertiary)] mt-1">{module.desc}</p>
+                                                        <div
+                                                            key={module.id}
+                                                            className="flex items-center justify-between p-4 rounded-xl border transition-all duration-200"
+                                                            style={{
+                                                                background: isEnabled ? 'rgba(59,130,246,0.05)' : 'rgba(255,255,255,0.02)',
+                                                                borderColor: isEnabled ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.05)',
+                                                            }}
+                                                        >
+                                                            <div className="flex items-center gap-3">
+                                                                <div className="w-2 h-2 rounded-full shrink-0"
+                                                                    style={{ background: isEnabled ? module.color : 'rgba(100,116,139,0.4)', boxShadow: isEnabled ? `0 0 6px ${module.color}60` : 'none' }} />
+                                                                <div>
+                                                                    <h4 className={`text-sm font-bold ${isEnabled ? 'text-white' : 'text-slate-500'}`}>{module.label}</h4>
+                                                                    <p className="text-[11px] text-slate-600 mt-0.5">{module.desc}</p>
+                                                                </div>
                                                             </div>
                                                             <button
                                                                 onClick={async () => {
                                                                     const newModules = isEnabled
                                                                         ? enabledModules.filter(m => m !== module.id)
                                                                         : [...enabledModules, module.id];
-
-                                                                    // Optimistic update
-                                                                    const updatedProject = { ...selectedProject, enabled_modules: newModules };
-                                                                    setSelectedProject(updatedProject); // Update local state
-
-                                                                    // Persist
+                                                                    setSelectedProject({ ...selectedProject, enabled_modules: newModules });
                                                                     try {
                                                                         await axios.patch(`/api/v1/analytics/projects/${selectedProject.id}/config`, { enabled_modules: newModules });
-                                                                    } catch (e) {
-                                                                        console.error("Failed to save config", e);
-                                                                    }
+                                                                    } catch (e) { console.error('Failed to save config', e); }
                                                                 }}
-                                                                className={`w-12 h-6 rounded-full transition-colors relative ${isEnabled ? 'bg-[var(--accent-primary)] shadow-md' : 'bg-[var(--border-normal)]'}`}
+                                                                className="w-11 h-6 rounded-full transition-all relative shrink-0"
+                                                                style={{ background: isEnabled ? 'linear-gradient(90deg,#3b82f6,#06b6d4)' : 'rgba(255,255,255,0.08)', boxShadow: isEnabled ? '0 0 10px rgba(59,130,246,0.3)' : 'none' }}
                                                             >
-                                                                <div className={`absolute top-1 w-4 h-4 rounded-full transition-all ${isEnabled ? 'left-7 bg-[var(--accent-secondary)]' : 'left-1 bg-[var(--text-secondary)]'}`} />
+                                                                <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all duration-200 ${isEnabled ? 'left-6' : 'left-1'}`}
+                                                                    style={{ boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
                                                             </button>
                                                         </div>
                                                     );
                                                 })}
                                             </div>
-                                        </div>
+                                        </GlassCard>
                                     </div>
                                 )}
                             </>
@@ -312,4 +398,3 @@ const Dashboard = () => {
 };
 
 export default Dashboard;
-

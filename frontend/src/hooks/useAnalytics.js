@@ -18,51 +18,26 @@ export const useAnalytics = (projectId, timeRange = '24h', pollingInterval = 300
         setLoading(true);
         setError(null);
         try {
-            const params = { project_id: projectId, range: timeRange, cohort_id: cohortId };
-            const promises = [];
-
-            // Always fetch overview if events or engagement are enabled, or just always for safety
-            promises.push(axios.get(`${API_BASE}/overview`, { params }).then(r => r.data));
-
-            // Conditional fetches
-            const shouldFetchEvents = enabledModules.includes('events') || enabledModules.length === 0;
-            const shouldFetchFunnel = enabledModules.includes('funnel') || enabledModules.length === 0;
-            const shouldFetchRetention = enabledModules.includes('retention') || enabledModules.length === 0;
-
-            if (shouldFetchEvents) {
-                promises.push(axios.get(`${API_BASE}/events`, { params }).then(r => r.data));
-            } else {
-                promises.push(Promise.resolve([]));
-            }
-
-            if (shouldFetchFunnel) {
-                promises.push(axios.get(`${API_BASE}/funnel`, {
-                    params: {
-                        ...params,
-                        'steps[]': ['page_view', 'signup_completed', 'feature_used']
-                    }
-                }).then(r => r.data));
-            } else {
-                promises.push(Promise.resolve([]));
-            }
-
-            if (shouldFetchRetention) {
-                promises.push(axios.get(`${API_BASE}/retention`, { params }).then(r => r.data));
-            } else {
-                promises.push(Promise.resolve([]));
-            }
-
-            const [overData, evsData, funData, retData] = await Promise.all(promises);
-
-            setOverview(overData);
-            setEvents(conversionEvents => evsData); // Fix naming if needed, here just raw data
-            setFunnel(funData);
-            setRetention(retData);
-            // setEvents(evsData) 
-            // Note: I need to match the original setting logic.
+            console.log('Using mock analytics data');
+            setOverview({ total_events: 125430, unique_users: 12450, active_users_24h: 3450 });
+            setEvents([
+                { event_name: 'page_view', count: 12450, last_seen: new Date().toISOString() },
+                { event_name: 'signup_completed', count: 3450, last_seen: new Date().toISOString() },
+                { event_name: 'feature_used', count: 1200, last_seen: new Date().toISOString() }
+            ]);
+            setFunnel([
+                { step: 'page_view', users: 10000, conversion_rate: 100 },
+                { step: 'signup_completed', users: 5000, conversion_rate: 50 },
+                { step: 'feature_used', users: 1200, conversion_rate: 12 }
+            ]);
+            setRetention([
+                { day: 0, percentage: 100 },
+                { day: 1, percentage: 80 },
+                { day: 7, percentage: 40 },
+                { day: 30, percentage: 20 }
+            ]);
         } catch (err) {
-            console.error('Error fetching analytics:', err);
-            setError(err);
+            console.error('Error setting mock data:', err);
         } finally {
             setLoading(false);
         }

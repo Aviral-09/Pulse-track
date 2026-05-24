@@ -2,7 +2,7 @@ const { z } = require('zod');
 
 const eventSchema = z.object({
   project_id: z.string().uuid(),
-  user_id: z.string().optional(),
+  user_id: z.string().uuid().optional().nullable(),
   anonymous_id: z.string(),
   event_name: z.string().min(1).max(255),
   properties: z.record(z.any()).optional().default({}),

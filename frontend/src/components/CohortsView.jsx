@@ -8,6 +8,15 @@ const CohortsView = ({ projectId }) => {
     const [loading, setLoading] = useState(true);
     const [isCreating, setIsCreating] = useState(false);
 
+    const handleCardMouseMove = (e) => {
+        const { currentTarget, clientX, clientY } = e;
+        const rect = currentTarget.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        currentTarget.style.setProperty('--mouse-x', `${x}px`);
+        currentTarget.style.setProperty('--mouse-y', `${y}px`);
+    };
+
     // Initial Rule Template
     const createEmptyRule = () => ({
         type: 'event_occurrence',
@@ -152,7 +161,7 @@ const CohortsView = ({ projectId }) => {
     }
 
     return (
-        <div className="p-8 space-y-8 animate-in fade-in duration-500">
+        <div className="p-4 md:p-8 space-y-8 animate-in fade-in duration-500">
             <header className="flex items-center justify-between">
                 <div>
                     <h2 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">Cohorts</h2>
@@ -170,11 +179,21 @@ const CohortsView = ({ projectId }) => {
             </header>
 
             {isCreating ? (
-                <div className="dashboard-card p-8 max-w-4xl mx-auto">
-                    <h3 className="text-lg font-bold text-[var(--text-primary)] mb-6 flex items-center gap-2">
-                        <Users className="text-[var(--accent-primary)]" size={20} />
-                        Cohort Definition
-                    </h3>
+                <div 
+                    className="dashboard-card p-8 max-w-4xl mx-auto relative overflow-hidden group"
+                    onMouseMove={handleCardMouseMove}
+                >
+                    <div 
+                        className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                        style={{
+                            background: `radial-gradient(600px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), rgba(59, 130, 246, 0.04), transparent 70%)`
+                        }}
+                    />
+                    <div className="relative z-10">
+                        <h3 className="text-lg font-bold text-[var(--text-primary)] mb-6 flex items-center gap-2">
+                            <Users className="text-[var(--accent-primary)]" size={20} />
+                            Cohort Definition
+                        </h3>
 
                     <div className="space-y-8">
                         {/* Meta */}
@@ -406,6 +425,7 @@ const CohortsView = ({ projectId }) => {
                         </div>
                     </div>
                 </div>
+            </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {cohorts.length === 0 ? (
@@ -416,19 +436,30 @@ const CohortsView = ({ projectId }) => {
                         </div>
                     ) : (
                         cohorts.map(cohort => (
-                            <div key={cohort.id} className="bg-[var(--bg-primary)] border border-[var(--border-normal)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-tertiary)] transition-all rounded-2xl p-6 group relative h-full flex flex-col">
-                                <div className="flex items-start justify-between mb-4">
-                                    <div className="p-3 bg-[var(--bg-tertiary)] rounded-xl border border-[var(--border-normal)] group-hover:border-[var(--border-hover)]">
-                                        <Users className="text-[var(--text-primary)]" size={20} />
+                            <div 
+                                key={cohort.id} 
+                                className="bg-[var(--bg-primary)] border border-[var(--border-normal)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-tertiary)] transition-all rounded-2xl p-6 group relative overflow-hidden h-full flex flex-col"
+                                onMouseMove={handleCardMouseMove}
+                            >
+                                <div 
+                                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                                    style={{
+                                        background: `radial-gradient(350px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), rgba(59, 130, 246, 0.05), transparent 70%)`
+                                    }}
+                                />
+                                <div className="relative z-10 flex-1 flex flex-col">
+                                    <div className="flex items-start justify-between mb-4">
+                                        <div className="p-3 bg-[var(--bg-tertiary)] rounded-xl border border-[var(--border-normal)] group-hover:border-[var(--border-hover)]">
+                                            <Users className="text-[var(--text-primary)]" size={20} />
+                                        </div>
+                                        <button
+                                            onClick={() => handleDelete(cohort.id)}
+                                            className="text-[var(--text-tertiary)] hover:text-rose-600 dark:hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity p-1"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
                                     </div>
-                                    <button
-                                        onClick={() => handleDelete(cohort.id)}
-                                        className="text-[var(--text-tertiary)] hover:text-rose-600 dark:hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity p-1"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
-                                </div>
-                                <div className="flex-1">
+                                    <div className="flex-1">
                                     <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2 italic tracking-tight uppercase">{cohort.name}</h3>
                                     <p className="text-[10px] font-medium text-[var(--text-secondary)] line-clamp-2 h-7 mb-4 uppercase tracking-tighter">{cohort.description || 'No description provided'}</p>
                                 </div>
@@ -447,12 +478,10 @@ const CohortsView = ({ projectId }) => {
                                                 </code>
                                             </div>
                                         ))}
-                                        {(cohort.definition.rules?.length > 2) && (
-                                            <p className="text-[9px] text-[var(--text-tertiary)] font-bold uppercase pl-3">+ {cohort.definition.rules.length - 2} more requirements</p>
-                                        )}
                                     </div>
                                 </div>
                             </div>
+                        </div>
                         ))
                     )}
                 </div>

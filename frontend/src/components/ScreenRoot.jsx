@@ -1,5 +1,6 @@
 import React from 'react';
 import Hyperspeed, { hyperspeedPresets } from './Hyperspeed';
+import TargetCursor from './TargetCursor';
 
 const BackgroundLayer = () => {
     return (
@@ -20,6 +21,7 @@ const ForegroundLayer = ({ children }) => {
 const ScreenRoot = ({ children }) => {
     return (
         <div className="relative h-screen w-screen overflow-hidden bg-[var(--bg-primary)]">
+            <TargetCursor spinDuration={3} hideDefaultCursor={true} parallaxOn={true} />
             <BackgroundLayer />
             <ForegroundLayer>
                 {children}

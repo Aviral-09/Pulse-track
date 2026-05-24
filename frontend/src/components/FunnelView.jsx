@@ -2,79 +2,100 @@ import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, LabelList } from 'recharts';
 import { BarChart3 } from 'lucide-react';
 
+// Landing page accent colors for each funnel step
+const STEP_COLORS = [
+    { bar: '#3b82f6', glow: 'rgba(59,130,246,0.3)',  badge: 'rgba(59,130,246,0.12)',  border: 'rgba(59,130,246,0.2)'  },
+    { bar: '#06b6d4', glow: 'rgba(6,182,212,0.3)',   badge: 'rgba(6,182,212,0.12)',   border: 'rgba(6,182,212,0.2)'   },
+    { bar: '#8b5cf6', glow: 'rgba(139,92,246,0.3)',  badge: 'rgba(139,92,246,0.12)',  border: 'rgba(139,92,246,0.2)'  },
+    { bar: '#f59e0b', glow: 'rgba(245,158,11,0.3)',  badge: 'rgba(245,158,11,0.12)',  border: 'rgba(245,158,11,0.2)'  },
+];
+
+const CustomTooltip = ({ active, payload }) => {
+    if (!active || !payload?.length) return null;
+    const d = payload[0].payload;
+    return (
+        <div style={{
+            background: 'rgba(10,14,23,0.95)',
+            border: '1px solid rgba(59,130,246,0.2)',
+            borderRadius: 12,
+            padding: '10px 14px',
+            boxShadow: '0 16px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(59,130,246,0.05)',
+            backdropFilter: 'blur(20px)',
+        }}>
+            <p style={{ fontSize: 9, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>
+                {d.name}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24 }}>
+                    <span style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Users</span>
+                    <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontFamily: 'monospace' }}>{d.users}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24 }}>
+                    <span style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>Conversion</span>
+                    <span style={{ fontSize: 13, fontWeight: 800, color: '#60a5fa', fontFamily: 'monospace' }}>{d.conversion}%</span>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const FunnelView = ({ data }) => {
     const chartData = data.map(item => ({
-        name: item.step.replace('_', ' ').toUpperCase(),
+        name: item.step.replace(/_/g, ' ').toUpperCase(),
         users: item.users,
         conversion: item.conversion_rate
     }));
-
-    const COLORS = ['var(--accent-primary)', 'var(--text-secondary)', 'var(--border-hover)', 'var(--border-normal)'];
 
     const hasData = data && data.length > 0 && data[0].users > 0;
 
     if (!hasData) {
         return (
-            <div className="flex flex-col h-full">
-                <div className="flex-1 flex flex-col items-center justify-center p-8 text-center opacity-60">
-                    <div className="w-12 h-12 bg-[var(--bg-tertiary)] rounded-full flex items-center justify-center mb-4">
-                        <BarChart3 className="text-[var(--text-secondary)]" size={24} />
-                    </div>
-                    <p className="text-sm font-bold text-[var(--text-primary)]">No events detected</p>
-                    <p className="text-xs text-[var(--text-secondary)] mt-2 max-w-[200px]">Waiting for step events to populate the pipeline.</p>
+            <div className="flex flex-col items-center justify-center p-12 text-center">
+                <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-5 border"
+                    style={{ background: 'rgba(59,130,246,0.06)', borderColor: 'rgba(59,130,246,0.12)' }}>
+                    <BarChart3 size={24} className="text-slate-600" />
                 </div>
+                <p className="text-sm font-extrabold text-white mb-1" style={{ fontFamily: "'Cabinet Grotesk', sans-serif" }}>
+                    No funnel data yet
+                </p>
+                <p className="text-xs text-slate-600 max-w-[220px]">
+                    Trigger step events using the simulator to populate the pipeline.
+                </p>
             </div>
         );
     }
 
     return (
-        <div className="flex flex-col h-full">
-            <div className="p-8">
-                <div className="h-[320px] w-full">
+        <div className="flex flex-col">
+            {/* Chart */}
+            <div className="px-8 pt-6 pb-2">
+                <div style={{ height: 260 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={chartData} layout="vertical" margin={{ left: 40, right: 40 }}>
-                            <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--border-light)" />
+                        <BarChart data={chartData} layout="vertical" margin={{ left: 8, right: 60, top: 4, bottom: 4 }}>
+                            <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(255,255,255,0.04)" />
                             <XAxis type="number" hide />
                             <YAxis
                                 dataKey="name"
                                 type="category"
                                 axisLine={false}
                                 tickLine={false}
-                                tick={{ fill: 'var(--text-secondary)', fontSize: 10, fontWeight: 700, letterSpacing: '0.05em' }}
-                                width={120}
+                                tick={{ fill: '#475569', fontSize: 9, fontWeight: 700, letterSpacing: '0.08em' }}
+                                width={110}
                             />
                             <Tooltip
-                                cursor={{ fill: 'var(--bg-tertiary)' }}
-                                content={({ active, payload }) => {
-                                    if (active && payload && payload.length) {
-                                        return (
-                                            <div className="bg-[var(--bg-primary)] border border-[var(--border-normal)] text-[var(--text-primary)] p-3 rounded-lg shadow-lg">
-                                                <p className="text-xs font-bold text-[var(--text-secondary)] mb-2">{payload[0].payload.name}</p>
-                                                <div className="space-y-1">
-                                                    <div className="flex items-center justify-between space-x-8">
-                                                        <span className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase">Users</span>
-                                                        <span className="text-sm font-bold font-mono">{payload[0].value}</span>
-                                                    </div>
-                                                    <div className="flex items-center justify-between space-x-8">
-                                                        <span className="text-[10px] font-semibold text-[var(--text-secondary)] uppercase">Conversion</span>
-                                                        <span className="text-sm font-bold font-mono text-[var(--text-primary)]">{payload[0].payload.conversion}%</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    }
-                                    return null;
-                                }}
+                                cursor={{ fill: 'rgba(255,255,255,0.02)' }}
+                                content={<CustomTooltip />}
                             />
-                            <Bar dataKey="users" radius={[0, 4, 4, 0]} barSize={32}>
-                                {chartData.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} fillOpacity={0.8} />
-                                ))}
+                            <Bar dataKey="users" radius={[0, 6, 6, 0]} barSize={26}>
+                                {chartData.map((_, i) => {
+                                    const c = STEP_COLORS[i % STEP_COLORS.length];
+                                    return <Cell key={i} fill={c.bar} fillOpacity={0.85} />;
+                                })}
                                 <LabelList
                                     dataKey="conversion"
                                     position="right"
                                     content={({ x, y, width, value }) => (
-                                        <text x={x + width + 10} y={y + 20} fill="var(--text-primary)" fontSize={10} fontWeight="bold">
+                                        <text x={x + width + 10} y={y + 17} fill="#60a5fa" fontSize={10} fontWeight={700}>
                                             {value}%
                                         </text>
                                     )}
@@ -83,23 +104,36 @@ const FunnelView = ({ data }) => {
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
+            </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
-                    {data.map((step, i) => (
-                        <div key={i} className="bg-[var(--bg-tertiary)] border border-[var(--border-normal)] hover:border-[var(--border-hover)] hover:shadow-md transition-all rounded-xl p-4 text-center">
-                            <p className="text-[10px] text-[var(--text-secondary)] font-black uppercase tracking-widest mb-1">{step.step}</p>
-                            <p className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">{step.users}</p>
+            {/* Step cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 px-8 pb-8 mt-4">
+                {data.map((step, i) => {
+                    const c = STEP_COLORS[i % STEP_COLORS.length];
+                    return (
+                        <div
+                            key={i}
+                            className="rounded-xl p-4 text-center transition-all duration-200 border"
+                            style={{ background: c.badge, borderColor: c.border }}
+                        >
+                            <p className="text-[9px] font-bold uppercase tracking-widest mb-2"
+                                style={{ color: c.bar }}>
+                                {step.step.replace(/_/g, ' ')}
+                            </p>
+                            <p className="text-2xl font-extrabold text-white tracking-tight mb-1"
+                                style={{ fontFamily: "'Cabinet Grotesk', sans-serif" }}>
+                                {step.users.toLocaleString()}
+                            </p>
                             {i > 0 && (
-                                <div className="mt-2 flex items-center justify-center space-x-1">
-                                    <div className="w-2 h-2 rounded-full bg-[var(--accent-primary)]" />
-                                    <p className="text-[10px] font-bold text-[var(--accent-primary)] uppercase">
-                                        {step.conversion_rate}% Conv.
-                                    </p>
+                                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold mt-1"
+                                    style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.15)' }}>
+                                    <div className="w-1.5 h-1.5 rounded-full" style={{ background: '#3b82f6', boxShadow: '0 0 4px #3b82f680' }} />
+                                    {step.conversion_rate}% conv.
                                 </div>
                             )}
                         </div>
-                    ))}
-                </div>
+                    );
+                })}
             </div>
         </div>
     );

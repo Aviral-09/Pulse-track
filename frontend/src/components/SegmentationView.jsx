@@ -13,11 +13,29 @@ const SegmentationView = ({ events, fetchSegmentation, segmentation }) => {
         }
     }, [selectedEvent, prop, val, fetchSegmentation]);
 
+    const handleCardMouseMove = (e) => {
+        const { currentTarget, clientX, clientY } = e;
+        const rect = currentTarget.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        currentTarget.style.setProperty('--mouse-x', `${x}px`);
+        currentTarget.style.setProperty('--mouse-y', `${y}px`);
+    };
+
     return (
-        <div className="p-8 space-y-8 animate-in fade-in duration-500">
+        <div className="p-4 md:p-8 space-y-8 animate-in fade-in duration-500">
             {/* Controls */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="space-y-2">
+            <div 
+                className="grid grid-cols-1 md:grid-cols-3 gap-6 dashboard-card p-6 relative overflow-hidden group"
+                onMouseMove={handleCardMouseMove}
+            >
+                <div 
+                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                    style={{
+                        background: `radial-gradient(500px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), rgba(59, 130, 246, 0.04), transparent 70%)`
+                    }}
+                />
+                <div className="space-y-2 relative z-10">
                     <label className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-widest">Target Event</label>
                     <select
                         value={selectedEvent}
@@ -28,7 +46,7 @@ const SegmentationView = ({ events, fetchSegmentation, segmentation }) => {
                         {events.map(e => <option key={e.event_name} value={e.event_name}>{e.event_name}</option>)}
                     </select>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 relative z-10">
                     <label className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-widest">Filter Property</label>
                     <input
                         type="text"
@@ -38,7 +56,7 @@ const SegmentationView = ({ events, fetchSegmentation, segmentation }) => {
                         className="w-full bg-[var(--bg-primary)] border border-[var(--border-normal)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-1 focus:ring-[var(--accent-primary)] transition-all placeholder:text-[var(--text-tertiary)]"
                     />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 relative z-10">
                     <label className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-widest">Property Value</label>
                     <input
                         type="text"
@@ -51,8 +69,18 @@ const SegmentationView = ({ events, fetchSegmentation, segmentation }) => {
             </div>
 
             {/* Analysis Area */}
-            <div className="dashboard-card p-8 min-h-[400px]">
-                {!selectedEvent ? (
+            <div 
+                className="dashboard-card p-8 min-h-[400px] relative overflow-hidden group"
+                onMouseMove={handleCardMouseMove}
+            >
+                <div 
+                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                    style={{
+                        background: `radial-gradient(600px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), rgba(59, 130, 246, 0.04), transparent 70%)`
+                    }}
+                />
+                <div className="relative z-10">
+                    {!selectedEvent ? (
                     <div className="h-[400px] flex flex-col items-center justify-center text-[var(--text-secondary)] space-y-4">
                         <TrendingUp size={48} className="opacity-20" />
                         <p className="text-sm font-medium">Select an event to start segmenting your users</p>
@@ -75,7 +103,7 @@ const SegmentationView = ({ events, fetchSegmentation, segmentation }) => {
                         </div>
 
                         <div className="h-[350px] w-full">
-                            <ResponsiveContainer width="100%" height="100%">
+                            <ResponsiveContainer width="100%" height="100%" minHeight={350}>
                                 <LineChart data={segmentation.data}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" vertical={false} />
                                     <XAxis
@@ -111,7 +139,8 @@ const SegmentationView = ({ events, fetchSegmentation, segmentation }) => {
                             </ResponsiveContainer>
                         </div>
                     </div>
-                )}
+                    )}
+                </div>
             </div>
         </div>
     );

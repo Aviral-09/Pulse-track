@@ -31,8 +31,17 @@ const RetentionView = ({ retention }) => {
             percentage: d.day_diff === 0 ? 100 : ((parseInt(d.users) / parseInt(retention.find(r => r.cohort_date === latestCohort && r.day_diff === 0)?.users || 1)) * 100).toFixed(1)
         }));
 
+    const handleCardMouseMove = (e) => {
+        const { currentTarget, clientX, clientY } = e;
+        const rect = currentTarget.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        currentTarget.style.setProperty('--mouse-x', `${x}px`);
+        currentTarget.style.setProperty('--mouse-y', `${y}px`);
+    };
+
     return (
-        <div className="p-8 space-y-8 animate-in fade-in duration-500">
+        <div className="p-4 md:p-8 space-y-8 animate-in fade-in duration-500">
             <header className="flex items-center justify-between">
                 <div>
                     <h2 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">User Retention</h2>
@@ -46,16 +55,26 @@ const RetentionView = ({ retention }) => {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                 {/* Main Retention Chart */}
-                <div className="lg:col-span-8 dashboard-card p-8">
-                    <div className="flex items-center justify-between mb-8">
-                        <div>
-                            <h3 className="text-lg font-bold text-[var(--text-primary)]">Cohort Retention (Latest)</h3>
-                            <p className="text-xs text-[var(--text-secondary)]">Cohort: {new Date(latestCohort).toLocaleDateString()}</p>
+                <div 
+                    className="lg:col-span-8 dashboard-card p-8 relative overflow-hidden group"
+                    onMouseMove={handleCardMouseMove}
+                >
+                    <div 
+                        className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                        style={{
+                            background: `radial-gradient(600px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), rgba(59, 130, 246, 0.04), transparent 70%)`
+                        }}
+                    />
+                    <div className="relative z-10">
+                        <div className="flex items-center justify-between mb-8">
+                            <div>
+                                <h3 className="text-lg font-bold text-[var(--text-primary)]">Cohort Retention (Latest)</h3>
+                                <p className="text-xs text-[var(--text-secondary)]">Cohort: {new Date(latestCohort).toLocaleDateString()}</p>
+                            </div>
                         </div>
-                    </div>
 
                     <div className="h-[350px] w-full">
-                        <ResponsiveContainer width="100%" height="100%">
+                        <ResponsiveContainer width="100%" height="100%" minHeight={350}>
                             <BarChart data={chartData}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" vertical={false} />
                                 <XAxis dataKey="day" stroke="var(--text-secondary)" fontSize={11} tickLine={false} axisLine={false} />
@@ -75,14 +94,25 @@ const RetentionView = ({ retention }) => {
                         </ResponsiveContainer>
                     </div>
                 </div>
+            </div>
 
                 {/* Info Card */}
                 <div className="lg:col-span-4 space-y-6">
-                    <div className="dashboard-card p-6">
-                        <div className="flex items-start space-x-2 mb-4">
-                            <Info size={16} className="text-[var(--accent-primary)] mt-0.5" />
-                            <h4 className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-widest">How it works</h4>
-                        </div>
+                    <div 
+                        className="dashboard-card p-6 relative overflow-hidden group"
+                        onMouseMove={handleCardMouseMove}
+                    >
+                        <div 
+                            className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                            style={{
+                                background: `radial-gradient(300px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), rgba(59, 130, 246, 0.06), transparent 70%)`
+                            }}
+                        />
+                        <div className="relative z-10">
+                            <div className="flex items-start space-x-2 mb-4">
+                                <Info size={16} className="text-[var(--accent-primary)] mt-0.5" />
+                                <h4 className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-widest">How it works</h4>
+                            </div>
                         <ul className="space-y-4">
                             <li className="flex items-start space-x-3 text-xs text-[var(--text-secondary)] leading-relaxed">
                                 <span className="w-5 h-5 rounded-full bg-[var(--bg-tertiary)] border border-[var(--border-normal)] flex items-center justify-center shrink-0 text-[var(--accent-primary)] font-bold">1</span>
@@ -97,13 +127,25 @@ const RetentionView = ({ retention }) => {
                                 <span>A healthy product should see a "smile" or a flattening curve after Day 3.</span>
                             </li>
                         </ul>
+                        </div>
                     </div>
 
-                    <div className="bg-[var(--bg-tertiary)] border border-[var(--border-hover)] rounded-2xl p-6">
-                        <h4 className="text-sm font-bold text-[var(--text-primary)]">Retention Benchmark</h4>
-                        <p className="text-xs text-[var(--text-secondary)] mt-2 leading-relaxed">
-                            Your Day-7 retention is performing <span className="text-emerald-600 dark:text-emerald-400 font-bold">12% above</span> industry average for SaaS products.
-                        </p>
+                    <div 
+                        className="bg-[var(--bg-tertiary)] border border-[var(--border-hover)] rounded-2xl p-6 relative overflow-hidden group"
+                        onMouseMove={handleCardMouseMove}
+                    >
+                        <div 
+                            className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                            style={{
+                                background: `radial-gradient(300px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), rgba(59, 130, 246, 0.05), transparent 70%)`
+                            }}
+                        />
+                        <div className="relative z-10">
+                            <h4 className="text-sm font-bold text-[var(--text-primary)]">Retention Benchmark</h4>
+                            <p className="text-xs text-[var(--text-secondary)] mt-2 leading-relaxed">
+                                Your Day-7 retention is performing <span className="text-emerald-600 dark:text-emerald-400 font-bold">12% above</span> industry average for SaaS products.
+                            </p>
+                        </div>
                     </div>
                 </div>
             </div>

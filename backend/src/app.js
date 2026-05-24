@@ -5,6 +5,7 @@ const rateLimit = require('express-rate-limit');
 const trackRoutes = require('./routes/track.routes');
 const analyticsRoutes = require('./routes/analytics.routes');
 const identityRoutes = require('./routes/identity.routes');
+const cohortsRoutes = require('./routes/cohorts.routes');
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.use((req, res, next) => {
 app.use('/v1/track', trackRoutes);
 app.use('/v1/analytics', analyticsRoutes);
 app.use('/v1/identity', identityRoutes);
+app.use('/v1/cohorts', cohortsRoutes);
 
 // Health Check
 app.get('/health', (req, res) => {

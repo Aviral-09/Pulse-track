@@ -13,6 +13,7 @@ import {
     LineChart
 } from 'lucide-react';
 import { analytics } from './sdk/analytics';
+import { markSdkInstalled } from './components/SDKGate';
 
 const Onboarding = () => {
     const navigate = useNavigate();
@@ -30,9 +31,45 @@ const Onboarding = () => {
         setLoading(true);
         try {
             const res = await axios.post('/api/v1/analytics/projects', project);
-            console.log('[Frontend] Project created successfully:', res.data);
+            
+            console.group('[Analytics Debug]');
+            console.log('Full API Response:', res.data);
+            console.log('Project Name:', res.data.name);
+            console.log('Project ID:', res.data.id);
+            console.log('Public Key:', res.data.public_key);
+            console.log('Type of ID:', typeof res.data.id);
+            console.log('Type of Public Key:', typeof res.data.public_key);
+            console.groupEnd();
+
+            // SDK should always use the project's public key, not the database record ID.
+            const projectId = res.data.public_key;
+
+            if (!projectId) {
+                console.error('[Analytics] Missing public_key from API response');
+                return;
+            }
+
+            // UUID validation exists to prevent invalid tracking payloads hitting the backend API.
+            const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId);
+
+            if (!isUUID) {
+                console.error('[Analytics] Invalid UUID:', projectId);
+                return;
+            }
+
+            console.log('[Analytics] Valid UUID detected');
+            console.log('[Analytics] Initializing SDK...');
+            analytics.init(projectId);
+            console.log('[Analytics] SDK initialized successfully');
+            
             setCreatedProject(res.data);
-            analytics.init(res.data.public_key);
+
+            // Tracking must wait until initialization successfully completes with a valid UUID.
+            analytics.track('project_created', {
+                project_name: res.data.name,
+                environment: res.data.environment
+            });
+
             nextStep();
         } catch (err) {
             console.error('Failed to create project', err);
@@ -47,9 +84,9 @@ const Onboarding = () => {
         setSimulatedCount(c => c + 1);
     };
 
-    const sdkSnippet = `import { analytics } from '@pulse-track/sdk';
+    const sdkSnippet = `import { analytics } from './sdk/analytics';
 
-analytics.init('${createdProject?.public_key || 'YOUR_PUBLIC_KEY'}');
+analytics.init('${createdProject?.public_key || 'YOUR_PUBLIC_KEY_UUID'}');
 analytics.track('page_view');`;
 
     return (
@@ -75,7 +112,10 @@ analytics.track('page_view');`;
                             <h1 className="text-3xl font-black text-[var(--text-primary)] tracking-tight">Begin Ingestion.</h1>
                             <p className="text-[var(--text-secondary)] mt-2">Zero configuration, developer-first telemetry.</p>
                         </header>
-                        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); nextStep(); }}>
+                        <form className="space-y-4" onSubmit={(e) => { 
+                            e.preventDefault(); 
+                            nextStep(); 
+                        }}>
                             <div>
                                 <label className="text-[10px] font-bold text-[var(--text-tertiary)] uppercase tracking-widest mb-2 block">Work Email</label>
                                 <input
@@ -200,7 +240,7 @@ analytics.track('page_view');`;
                             <span>The SDK handles anonymous IDs and offline retries automatically.</span>
                         </div>
                         <button
-                            onClick={nextStep}
+                            onClick={() => { markSdkInstalled(); nextStep(); }}
                             className="w-full bg-[var(--accent-primary)] text-[color:var(--text-inverted)] font-bold py-4 rounded-2xl hover:opacity-90 transition-colors"
                         >
                             I've Added the Snippet
