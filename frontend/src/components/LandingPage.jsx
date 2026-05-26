@@ -18,7 +18,10 @@ import {
     Activity,
     Cpu,
     Layers,
-    Globe
+    Globe,
+    Linkedin,
+    Mail,
+    Github
 } from 'lucide-react';
 import ShinyText from './ShinyText';
 import TrueFocus from './TrueFocus';
@@ -1065,27 +1068,123 @@ export default function LandingPage() {
                     </div>
                     <div>
                         <span className="text-xs uppercase tracking-widest text-white font-bold mb-6 block">LEGAL</span>
-                        <div className="flex flex-col space-y-4 text-sm text-slate-400">
+                                <div className="flex flex-col space-y-4 text-sm text-slate-400">
                             <a href="#" className="cursor-target w-fit hover:text-white transition-colors">Privacy</a>
                             <a href="#" className="cursor-target w-fit hover:text-white transition-colors">Terms</a>
                         </div>
                     </div>
                 </div>
-                <div className="max-w-[1200px] mx-auto mt-20 flex flex-col md:flex-row justify-between items-center text-xs text-slate-600 border-t border-white/5 pt-8">
-                    <span>© 2024 REFLECT STUDIO INC. ALL RIGHTS RESERVED.</span>
-                    <div className="flex space-x-6 mt-4 md:mt-0">
-                        <a href="#" className="hover:text-white transition-colors">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"></path></svg>
-                        </a>
-                        <a href="#" className="hover:text-white transition-colors">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
-                        </a>
-                        <a href="#" className="hover:text-white transition-colors">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8.56 2.75c4.37 6.03 6.02 9.42 8.03 17.72m2.54-15.38c-3.72 4.35-8.94 5.66-16.88 5.85m19.5 1.9c-3.5-.93-6.63-.82-8.94 0-2.58.92-5.01 2.86-7.44 6.32"></path></svg>
-                        </a>
-                    </div>
+                <div className="max-w-[1200px] mx-auto mt-20 text-center text-sm md:text-base text-slate-500 border-t border-white/5 pt-8">
+                    <span>Hi, I'm Aviral — a Full Stack Developer specializing in scalable Backend systems, Event-driven architectures, and Modern web applications.</span>
                 </div>
             </footer>
+
+            {/* 8. Contact for Enquiry Section */}
+            <section className="py-24 px-4 relative overflow-hidden border-t border-white/5 bg-[#020617]">
+                {/* Background radial glow */}
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] bg-blue-500/5 blur-[120px] rounded-full pointer-events-none z-0"></div>
+                
+                <div className="max-w-[1200px] mx-auto text-center relative z-10">
+                    {/* Badge */}
+                    <div className="inline-flex items-center space-x-2 bg-white/5 border border-white/10 rounded-full px-3 py-1 mb-4 cursor-target">
+                        <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></div>
+                        <span className="text-[10px] uppercase tracking-widest text-slate-300 font-extrabold">CONTACT</span>
+                    </div>
+                    
+                    {/* Heading */}
+                    <h2 className="font-extrabold text-4xl mb-4 bg-gradient-to-br from-white to-slate-400 bg-clip-text text-transparent" style={{ fontFamily: "'Cabinet Grotesk', sans-serif" }}>
+                        Contact for Enquiry
+                    </h2>
+                    
+                    {/* Subtitle */}
+                    <p className="text-slate-400 text-sm md:text-base mb-12 max-w-2xl mx-auto leading-relaxed">
+                        Feel free to connect with me for collaborations, projects, internships, freelance work, or general enquiries.
+                    </p>
+                    
+                    {/* Contact Cards Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+                        {[
+                            {
+                                name: 'LinkedIn',
+                                href: 'https://www.linkedin.com/in/aviral1409/',
+                                displayValue: 'linkedin.com/in/aviral1409',
+                                icon: <Linkedin size={22} className="text-white group-hover:text-blue-400 transition-colors duration-300" />,
+                                glowColor: 'rgba(59, 130, 246, 0.08)',
+                                target: '_blank',
+                                rel: 'noopener noreferrer'
+                            },
+                            {
+                                name: 'Email',
+                                href: 'mailto:aviral.ashu09@gmail.com',
+                                displayValue: 'aviral.ashu09@gmail.com',
+                                icon: <Mail size={22} className="text-white group-hover:text-cyan-400 transition-colors duration-300" />,
+                                glowColor: 'rgba(6, 182, 212, 0.08)',
+                                target: '_self',
+                                rel: ''
+                            },
+                            {
+                                name: 'GitHub',
+                                href: 'https://github.com/Aviral-09',
+                                displayValue: 'github.com/Aviral-09',
+                                icon: <Github size={22} className="text-white group-hover:text-purple-400 transition-colors duration-300" />,
+                                glowColor: 'rgba(168, 85, 247, 0.08)',
+                                target: '_blank',
+                                rel: 'noopener noreferrer'
+                            },
+                            {
+                                name: 'X / Twitter',
+                                href: 'https://x.com/Aviral_Mishra09',
+                                displayValue: 'x.com/Aviral_Mishra09',
+                                icon: (
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" className="text-white group-hover:text-slate-200 transition-colors duration-300">
+                                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                                    </svg>
+                                ),
+                                glowColor: 'rgba(255, 255, 255, 0.06)',
+                                target: '_blank',
+                                rel: 'noopener noreferrer'
+                            }
+                        ].map((item) => (
+                            <a
+                                key={item.name}
+                                href={item.href}
+                                target={item.target}
+                                rel={item.rel}
+                                onMouseMove={handleCardMouseMove}
+                                className="group relative overflow-hidden cursor-target bg-white/[0.02] hover:bg-white/[0.04] border border-white/5 hover:border-white/20 rounded-2xl p-6 flex flex-col items-center justify-center text-center transition-all duration-500 min-h-[140px] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                            >
+                                {/* Spotlight Effect */}
+                                <div 
+                                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+                                    style={{
+                                        background: `radial-gradient(350px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), ${item.glowColor}, transparent 50%)`
+                                    }}
+                                />
+                                
+                                {/* Icon Container */}
+                                <div className="relative z-10 w-12 h-12 bg-white/5 rounded-full flex items-center justify-center mb-3 group-hover:scale-110 group-hover:bg-white/10 transition-all duration-300">
+                                    {item.icon}
+                                </div>
+                                
+                                {/* Label */}
+                                <span className="relative z-10 font-bold text-base text-white mb-1 group-hover:text-blue-400 transition-colors duration-300">
+                                    {item.name}
+                                </span>
+                                
+                                {/* Sub-label/link */}
+                                <span className="relative z-10 text-[11px] text-slate-500 font-mono tracking-wider truncate max-w-full">
+                                    {item.displayValue}
+                                </span>
+                            </a>
+                        ))}
+                    </div>
+                    
+                    {/* Bottom Status Text */}
+                    <p className="text-slate-500 text-sm font-medium tracking-wide">
+                        Available for internships, freelance projects, collaborations and technical discussions.
+                    </p>
+                </div>
+            </section>
                 </>
             )}
         </div>
