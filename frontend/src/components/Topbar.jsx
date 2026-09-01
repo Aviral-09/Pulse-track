@@ -139,6 +139,8 @@ const DropdownSelect = ({ icon: Icon, options, value, onChange, minWidth = 90 })
     );
 };
 
+import { getAuthHeader } from '../utils/auth';
+
 /* ─── Topbar ─────────────────────────────────────────────────────────────────── */
 const Topbar = ({
     pageTitle,
@@ -158,7 +160,7 @@ const Topbar = ({
 
     useEffect(() => {
         if (currentProject?.id) {
-            axios.get(`/api/v1/analytics/usage?project_id=${currentProject.id}`)
+            axios.get(`/api/v1/analytics/usage?project_id=${currentProject.id}`, { headers: getAuthHeader() })
                 .then(res => {
                     setUsage(res.data?.usage_limit_events
                         ? res.data
@@ -166,7 +168,7 @@ const Topbar = ({
                 })
                 .catch(() => setUsage({ current_month_events: 45000, usage_limit_events: 100000 }));
 
-            axios.get(`/api/v1/cohorts?project_id=${currentProject.id}`)
+            axios.get(`/api/v1/cohorts?project_id=${currentProject.id}`, { headers: getAuthHeader() })
                 .then(res => setCohorts(Array.isArray(res.data) ? res.data : []))
                 .catch(() => setCohorts([
                     { id: '1', name: 'Power Users' },

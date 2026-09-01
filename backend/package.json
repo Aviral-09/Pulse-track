@@ -5,7 +5,11 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node tests/runner.js",
+    "test:unit": "node tests/runner.js --unit",
+    "test:integration": "node tests/runner.js --integration",
+    "test:coverage": "node tests/runner.js --coverage",
+    "test:load": "node tests/load_test.js"
   },
   "keywords": [],
   "author": "",

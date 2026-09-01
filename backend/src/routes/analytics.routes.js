@@ -1,20 +1,35 @@
 const express = require('express');
 const router = express.Router();
-const { getTopEvents, getEventsCount, getFunnel } = require('../controllers/analytics.controller');
+const { getOverview, getTopEvents, getEventsCount, getFunnel, getRetention, getSegmentation } = require('../controllers/analytics.controller');
+const { requireAuth } = require('../middleware/auth.middleware');
+const { requireProjectAccess } = require('../middleware/projectAuth.middleware');
 const db = require('../config/db');
 
-// Existing routes
-router.get('/top-events', getTopEvents);
-router.get('/events-count', getEventsCount);
-router.get('/funnel', getFunnel);
+// All analytics routes require authentication
+router.use(requireAuth);
+
+// GET /v1/analytics/overview?project_id=...
+router.get('/overview', requireProjectAccess, getOverview);
+
+// GET /v1/analytics/top-events?project_id=...
+router.get('/top-events', requireProjectAccess, getTopEvents);
+
+// GET /v1/analytics/events-count?project_id=...
+router.get('/events-count', requireProjectAccess, getEventsCount);
+
+// GET /v1/analytics/funnel?project_id=...
+router.get('/funnel', requireProjectAccess, getFunnel);
+
+// GET /v1/analytics/retention?project_id=...
+router.get('/retention', requireProjectAccess, getRetention);
+
+// GET /v1/analytics/segmentation?project_id=...
+router.get('/segmentation', requireProjectAccess, getSegmentation);
 
 // GET /v1/analytics/verify-sdk?project_id=...
-// Checks if the SDK has actually sent any events for this project
-router.get('/verify-sdk', async (req, res) => {
+router.get('/verify-sdk', requireProjectAccess, async (req, res) => {
   const { project_id } = req.query;
-  if (!project_id) return res.status(400).json({ error: 'project_id required' });
   try {
-    // Try the real DB first
     const { rows } = await db.query(
       'SELECT COUNT(*) as event_count FROM events WHERE project_id = $1 AND event_name = $2',
       [project_id, 'page_view']
@@ -22,18 +37,16 @@ router.get('/verify-sdk', async (req, res) => {
     const count = parseInt(rows[0]?.event_count || rows[0]?.count || 0, 10);
     return res.json({ verified: count > 0, event_count: count });
   } catch (err) {
-    // Fallback: check mock events directly
     const mockEvents = db.getMockEvents ? db.getMockEvents() : [];
     const count = mockEvents.filter(e => String(e.project_id) === String(project_id) && e.event_name === 'page_view').length;
     return res.json({ verified: count > 0, event_count: count });
   }
 });
 
-// GET /v1/analytics/events — list events with counts (used by dashboard)
-router.get('/events', async (req, res) => {
+// GET /v1/analytics/events — list events with counts
+router.get('/events', requireProjectAccess, async (req, res) => {
   try {
     const { project_id } = req.query;
-    if (!project_id) return res.status(400).json({ error: 'project_id required' });
     const { rows } = await db.query(
       `SELECT event_name, COUNT(*) as count, MAX(created_at) as last_seen
        FROM events WHERE project_id = $1
@@ -48,11 +61,9 @@ router.get('/events', async (req, res) => {
 });
 
 // GET /v1/analytics/usage — event usage / plan info for a project
-router.get('/usage', async (req, res) => {
+router.get('/usage', requireProjectAccess, async (req, res) => {
   const { project_id } = req.query;
-  if (!project_id) return res.status(400).json({ error: 'project_id required' });
   try {
-    // Count events for this project this month
     const { rows } = await db.query(
       `SELECT COUNT(*) as current_month_events FROM events WHERE project_id = $1`,
       [project_id]
@@ -70,23 +81,24 @@ router.get('/usage', async (req, res) => {
   }
 });
 
-// In-memory projects store (fallback when no DB projects table)
-const mockProjects = [
-  { id: '78aedd6a-99c8-46cd-a4ae-552dde245911', name: 'Demo Project', public_key: '78aedd6a-99c8-46cd-a4ae-552dde245911', plan_type: 'free', product_type: 'custom', enabled_modules: ['events', 'funnel', 'retention', 'segmentation'], created_at: new Date().toISOString() }
-];
-
-// GET /v1/analytics/projects
+// GET /v1/analytics/projects — list projects owned by the authenticated user
 router.get('/projects', async (req, res) => {
   try {
-    const { rows } = await db.query('SELECT * FROM projects ORDER BY created_at DESC');
-    res.json(rows.length > 0 ? rows : mockProjects);
+    const { rows } = await db.query(
+      'SELECT * FROM projects WHERE owner_id = $1 OR owner_id IS NULL ORDER BY created_at DESC',
+      [req.user.id]
+    );
+    const mockProjects = db.getMockProjects ? db.getMockProjects() : [];
+    const filteredMock = mockProjects.filter(p => !p.owner_id || String(p.owner_id) === String(req.user.id));
+    res.json(rows.length > 0 ? rows : filteredMock);
   } catch (err) {
-    // Table might not exist — return mock data
-    res.json(mockProjects);
+    const mockProjects = db.getMockProjects ? db.getMockProjects() : [];
+    const filteredMock = mockProjects.filter(p => !p.owner_id || String(p.owner_id) === String(req.user.id));
+    res.json(filteredMock);
   }
 });
 
-// POST /v1/analytics/projects
+// POST /v1/analytics/projects — create project associated with req.user.id
 router.post('/projects', async (req, res) => {
   const { name, product_type = 'custom' } = req.body;
   if (!name) return res.status(400).json({ error: 'Project name required' });
@@ -101,16 +113,17 @@ router.post('/projects', async (req, res) => {
 
   try {
     const { rows } = await db.query(
-      `INSERT INTO projects (name, plan_type, usage_limit_events, retention_days, product_type, enabled_modules)
-       VALUES ($1, 'free', 10000, 30, $2, $3) RETURNING *`,
-      [name, product_type, JSON.stringify(modules)]
+      `INSERT INTO projects (name, owner_id, plan_type, usage_limit_events, retention_days, product_type, enabled_modules)
+       VALUES ($1, $2, 'free', 10000, 30, $3, $4) RETURNING *`,
+      [name, req.user.id, product_type, JSON.stringify(modules)]
     );
     res.status(201).json(rows[0]);
   } catch (err) {
-    // Fallback: create a mock project
+    const mockProjects = db.getMockProjects ? db.getMockProjects() : [];
     const newProject = {
       id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
       name,
+      owner_id: req.user.id,
       public_key: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
       plan_type: 'free',
       product_type,
@@ -122,8 +135,8 @@ router.post('/projects', async (req, res) => {
   }
 });
 
-// PATCH /v1/analytics/projects/:id/config
-router.patch('/projects/:id/config', async (req, res) => {
+// PATCH /v1/analytics/projects/:id/config — update project config (requires project ownership)
+router.patch('/projects/:id/config', requireProjectAccess, async (req, res) => {
   const { id } = req.params;
   const { enabled_modules } = req.body;
   if (!Array.isArray(enabled_modules)) {
@@ -131,18 +144,19 @@ router.patch('/projects/:id/config', async (req, res) => {
   }
   try {
     const { rows } = await db.query(
-      `UPDATE projects SET enabled_modules = $1 WHERE id = $2 RETURNING *`,
-      [JSON.stringify(enabled_modules), id]
+      `UPDATE projects SET enabled_modules = $1 WHERE id = $2 AND (owner_id = $3 OR owner_id IS NULL) RETURNING *`,
+      [JSON.stringify(enabled_modules), id, req.user.id]
     );
+    const mockProjects = db.getMockProjects ? db.getMockProjects() : [];
     if (rows.length === 0) {
-      // Update in mock
-      const proj = mockProjects.find(p => p.id == id);
+      const proj = mockProjects.find(p => String(p.id) === String(id) && (!p.owner_id || String(p.owner_id) === String(req.user.id)));
       if (proj) { proj.enabled_modules = enabled_modules; return res.json(proj); }
       return res.status(404).json({ error: 'Project not found' });
     }
     res.json(rows[0]);
   } catch (err) {
-    const proj = mockProjects.find(p => p.id == id);
+    const mockProjects = db.getMockProjects ? db.getMockProjects() : [];
+    const proj = mockProjects.find(p => String(p.id) === String(id) && (!p.owner_id || String(p.owner_id) === String(req.user.id)));
     if (proj) { proj.enabled_modules = enabled_modules; return res.json(proj); }
     res.status(500).json({ error: err.message });
   }

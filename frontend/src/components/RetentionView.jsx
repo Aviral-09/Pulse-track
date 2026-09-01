@@ -28,7 +28,9 @@ const RetentionView = ({ retention }) => {
         .map(d => ({
             day: `Day ${d.day_diff}`,
             users: parseInt(d.users),
-            percentage: d.day_diff === 0 ? 100 : ((parseInt(d.users) / parseInt(retention.find(r => r.cohort_date === latestCohort && r.day_diff === 0)?.users || 1)) * 100).toFixed(1)
+            percentage: d.percentage !== null && d.percentage !== undefined 
+                ? parseFloat(d.percentage) 
+                : (d.day_diff === 0 ? 100 : parseFloat(((parseInt(d.users) / parseInt(retention.find(r => r.cohort_date === latestCohort && r.day_diff === 0)?.users || 1)) * 100).toFixed(1)))
         }));
 
     const handleCardMouseMove = (e) => {

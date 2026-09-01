@@ -81,12 +81,24 @@ const SegmentationView = ({ events, fetchSegmentation, segmentation }) => {
                 />
                 <div className="relative z-10">
                     {!selectedEvent ? (
-                    <div className="h-[400px] flex flex-col items-center justify-center text-[var(--text-secondary)] space-y-4">
-                        <TrendingUp size={48} className="opacity-20" />
-                        <p className="text-sm font-medium">Select an event to start segmenting your users</p>
-                    </div>
-                ) : (
-                    <div className="space-y-6">
+                        <div className="h-[400px] flex flex-col items-center justify-center text-[var(--text-secondary)] space-y-4">
+                            <TrendingUp size={48} className="opacity-20" />
+                            <p className="text-sm font-medium">Select an event to start segmenting your users</p>
+                        </div>
+                    ) : (segmentation.meta?.error) ? (
+                        <div className="h-[400px] flex flex-col items-center justify-center text-[var(--text-secondary)] space-y-4">
+                            <Filter size={48} className="opacity-20 text-red-400" />
+                            <p className="text-sm font-medium text-red-400">Unable to load segmentation data</p>
+                            <p className="text-xs text-[var(--text-tertiary)] max-w-xs text-center">{segmentation.meta.error}</p>
+                        </div>
+                    ) : (!segmentation.data || segmentation.data.length === 0) ? (
+                        <div className="h-[400px] flex flex-col items-center justify-center text-[var(--text-secondary)] space-y-4">
+                            <Filter size={48} className="opacity-20" />
+                            <p className="text-sm font-medium">No segmentation data available</p>
+                            <p className="text-xs text-[var(--text-tertiary)] max-w-xs text-center">No matching event breakdown records found for {selectedEvent}.</p>
+                        </div>
+                    ) : (
+                        <div className="space-y-6">
                         <div className="flex items-center justify-between">
                             <div>
                                 <h3 className="text-lg font-bold text-[var(--text-primary)]">Event Trends</h3>

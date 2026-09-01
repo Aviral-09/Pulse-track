@@ -27,6 +27,7 @@ import SDKGate, { isSdkInstalled, markSdkInstalled } from './components/SDKGate'
 
 import { useAnalytics } from './hooks/useAnalytics';
 import { analytics } from './sdk/analytics';
+import { getAuthHeader } from './utils/auth';
 
 /* ─── Shared glass card wrapper ─────────────────────────────────────────────── */
 const GlassCard = ({ children, className = '', onMouseMove, style = {} }) => (
@@ -115,11 +116,27 @@ const Dashboard = () => {
     }, []);
 
     useEffect(() => {
-        const mockProjects = [
-            { id: 1, name: 'Demo Project', public_key: '78aedd6a-99c8-46cd-a4ae-552dde245911', enabled_modules: ['events', 'funnel', 'retention', 'segmentation'] }
-        ];
-        setProjects(mockProjects);
-        setSelectedProject(mockProjects[0]);
+        axios.get('/api/v1/analytics/projects', { headers: getAuthHeader() })
+            .then(res => {
+                if (Array.isArray(res.data) && res.data.length > 0) {
+                    setProjects(res.data);
+                    setSelectedProject(res.data[0]);
+                } else {
+                    const fallback = [
+                        { id: '78aedd6a-99c8-46cd-a4ae-552dde245911', name: 'Demo Project', public_key: '78aedd6a-99c8-46cd-a4ae-552dde245911', enabled_modules: ['events', 'funnel', 'retention', 'segmentation'] }
+                    ];
+                    setProjects(fallback);
+                    setSelectedProject(fallback[0]);
+                }
+            })
+            .catch(err => {
+                console.error('[Dashboard] Projects fetch error:', err);
+                const fallback = [
+                    { id: '78aedd6a-99c8-46cd-a4ae-552dde245911', name: 'Demo Project', public_key: '78aedd6a-99c8-46cd-a4ae-552dde245911', enabled_modules: ['events', 'funnel', 'retention', 'segmentation'] }
+                ];
+                setProjects(fallback);
+                setSelectedProject(fallback[0]);
+            });
     }, []);
 
     useEffect(() => {

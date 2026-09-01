@@ -1,0 +1,26 @@
+groups:
+  - name: pulse_track_alerts
+    rules:
+      - alert: HighServerErrorRate
+        expr: rate(pulse_track_http_errors_total[5m]) / rate(pulse_track_http_requests_total[5m]) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pulse-Track API HTTP 5xx error rate exceeds 1%"
+
+      - alert: HighIngestionRejectionRate
+        expr: rate(pulse_track_events_rejected_total[5m]) / rate(pulse_track_events_received_total[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pulse-Track event ingestion rejection rate exceeds 5%"
+
+      - alert: DatabaseErrorDetected
+        expr: increase(pulse_track_db_errors_total[1m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pulse-Track PostgreSQL database query errors detected"

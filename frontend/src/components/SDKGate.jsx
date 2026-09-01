@@ -75,7 +75,7 @@ function App() {
     const handleVerifyAndOpen = async () => {
         setVerifyState(STATE.CHECKING);
         try {
-            const res = await axios.get(`/api/v1/analytics/verify-sdk?project_id=${encodeURIComponent(checkId)}`);
+            const res = await axios.get(`/api/v1/analytics/verify-sdk?project_id=${encodeURIComponent(checkId)}`, { headers: getAuthHeader() });
             const { verified, event_count } = res.data;
             setEventCount(event_count || 0);
 

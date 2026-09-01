@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { analytics } from './sdk/analytics';
 import { markSdkInstalled } from './components/SDKGate';
+import { getAuthHeader } from './utils/auth';
 
 const Onboarding = () => {
     const navigate = useNavigate();
@@ -30,7 +31,7 @@ const Onboarding = () => {
         console.log('[Frontend] Initiating project creation...', project);
         setLoading(true);
         try {
-            const res = await axios.post('/api/v1/analytics/projects', project);
+            const res = await axios.post('/api/v1/analytics/projects', project, { headers: getAuthHeader() });
             
             console.group('[Analytics Debug]');
             console.log('Full API Response:', res.data);

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Users, Plus, Trash2, Search, Filter, AlertCircle, Save, Check, X } from 'lucide-react';
 
+import { getAuthHeader } from '../utils/auth';
+
 const CohortsView = ({ projectId }) => {
     const [cohorts, setCohorts] = useState([]);
     const [eventOptions, setEventOptions] = useState([]);
@@ -45,7 +47,7 @@ const CohortsView = ({ projectId }) => {
         if (!projectId) return;
         setLoading(true);
         try {
-            const res = await axios.get(`/api/v1/cohorts?project_id=${projectId}`);
+            const res = await axios.get(`/api/v1/cohorts?project_id=${projectId}`, { headers: getAuthHeader() });
             setCohorts(res.data);
         } catch (err) {
             console.error(err);
@@ -57,7 +59,7 @@ const CohortsView = ({ projectId }) => {
     const fetchEvents = async () => {
         if (!projectId) return;
         try {
-            const res = await axios.get(`/api/v1/analytics/events?project_id=${projectId}`);
+            const res = await axios.get(`/api/v1/analytics/events?project_id=${projectId}`, { headers: getAuthHeader() });
             setEventOptions(res.data.map(e => e.event_name));
         } catch (err) {
             console.error("Failed to load events", err);
@@ -74,7 +76,7 @@ const CohortsView = ({ projectId }) => {
             const res = await axios.post('/api/v1/cohorts/preview', {
                 project_id: projectId,
                 definition: newCohort.definition
-            });
+            }, { headers: getAuthHeader() });
             setPreviewCount(res.data.count);
         } catch (err) {
             console.error(err);
@@ -88,7 +90,7 @@ const CohortsView = ({ projectId }) => {
             await axios.post('/api/v1/cohorts', {
                 project_id: projectId,
                 ...newCohort
-            });
+            }, { headers: getAuthHeader() });
             setIsCreating(false);
             setNewCohort({
                 name: '',
@@ -107,7 +109,7 @@ const CohortsView = ({ projectId }) => {
     const handleDelete = async (id) => {
         if (!confirm('Are you sure you want to delete this cohort?')) return;
         try {
-            await axios.delete(`/api/v1/cohorts/${id}`);
+            await axios.delete(`/api/v1/cohorts/${id}`, { headers: getAuthHeader() });
             fetchCohorts();
         } catch (err) {
             console.error(err);

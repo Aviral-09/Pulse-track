@@ -1,11 +1,13 @@
 const getAnonymousId = () => {
-  let anonId = localStorage.getItem('analytics_anonymous_id');
+  let anonId = typeof localStorage !== 'undefined' ? localStorage.getItem('analytics_anonymous_id') : null;
   if (!anonId) {
     anonId = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2) + Date.now().toString(36);
-    localStorage.setItem('analytics_anonymous_id', anonId);
+    if (typeof localStorage !== 'undefined') localStorage.setItem('analytics_anonymous_id', anonId);
   }
   return anonId;
 };
+
+const QUEUE_STORAGE_KEY = 'analytics_pending_events';
 
 class AnalyticsSDK {
   constructor() {
@@ -13,10 +15,12 @@ class AnalyticsSDK {
     this.projectId = null;
     this.userId = null;
     this.anonymousId = getAnonymousId();
-    this.batch = [];
+    this.batch = this.loadQueueFromStorage();
     this.batchInterval = 3000;
     this.timer = null;
     this.isFlushing = false;
+    this.retryAttempts = 0;
+    this.maxRetryAttempts = 5;
 
     if (typeof window !== 'undefined') {
       const flushOnExit = () => this.flush();
@@ -25,6 +29,25 @@ class AnalyticsSDK {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') this.flush();
       });
+    }
+  }
+
+  loadQueueFromStorage() {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  saveQueueToStorage() {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(this.batch));
+    } catch (e) {
+      console.warn('[Analytics] Failed to persist queue to localStorage', e);
     }
   }
 
@@ -46,12 +69,15 @@ class AnalyticsSDK {
     if (options.batchInterval) this.batchInterval = options.batchInterval;
     
     console.log(`[Analytics] Initialized for project: ${this.projectId}`);
+
+    if (this.batch.length > 0 && !this.timer) {
+      this.timer = setTimeout(() => this.flush(), 1000);
+    }
   }
 
   identify(userId) {
     if (!this.projectId) {
       console.warn('[Analytics] SDK not initialized');
-      console.trace('[Analytics] identify() called before initialization');
       return;
     }
     this.userId = userId;
@@ -76,25 +102,32 @@ class AnalyticsSDK {
   track(eventName, properties = {}) {
     if (!this.projectId) {
       console.warn('[Analytics] SDK not initialized');
-      console.trace('[Analytics] track() called before initialization');
       return;
     }
 
+    const eventId = crypto.randomUUID 
+      ? crypto.randomUUID() 
+      : 'evt_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
+
     const event = {
+      event_id: eventId,
+      id: eventId,
       project_id: this.projectId,
       user_id: this.userId,
       anonymous_id: this.anonymousId,
       event_name: eventName,
       properties: {
         ...properties,
-        page_url: window.location.href,
-        user_agent: navigator.userAgent
-      }
+        page_url: typeof window !== 'undefined' ? window.location.href : '',
+        user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : ''
+      },
+      created_at: new Date().toISOString()
     };
 
     this.batch.push(event);
+    this.saveQueueToStorage();
 
-    if (!this.timer) {
+    if (!this.timer && !this.isFlushing) {
       this.timer = setTimeout(() => this.flush(), this.batchInterval);
     }
   }
@@ -111,7 +144,6 @@ class AnalyticsSDK {
 
     this.isFlushing = true;
     const currentBatch = [...this.batch];
-    this.batch = [];
     clearTimeout(this.timer);
     this.timer = null;
 
@@ -124,25 +156,40 @@ class AnalyticsSDK {
       });
 
       if (!response.ok) {
-        if (response.status === 404) {
-          console.warn('[Analytics] Backend not found (404). Running in demo mode. Event batch discarded.');
-          return; // Don't re-queue if there's no backend
+        const status = response.status;
+
+        // Non-retriable 4xx client errors: remove from queue to prevent infinite loop
+        if (status >= 400 && status < 500 && status !== 429 && status !== 408) {
+          console.warn(`[Analytics] Non-retriable HTTP ${status} error. Removing batch from queue.`);
+          this.batch = this.batch.filter(e => !currentBatch.some(cb => cb.event_id === e.event_id));
+          this.saveQueueToStorage();
+          this.retryAttempts = 0;
+          return;
         }
-        throw new Error('Failed to send batch');
-      } else {
-        console.log(`[Analytics] Successfully sent batch of ${currentBatch.length} events`);
+
+        throw new Error(`HTTP ${status}`);
       }
+
+      // Successful delivery acknowledgment (HTTP 200)
+      const ackIds = new Set(currentBatch.map(e => e.event_id));
+      this.batch = this.batch.filter(e => !ackIds.has(e.event_id));
+      this.saveQueueToStorage();
+      this.retryAttempts = 0;
+      console.log(`[Analytics] Successfully delivered batch of ${currentBatch.length} events`);
     } catch (error) {
-      console.warn('[Analytics] Flush warning (Demo mode):', error.message);
-      // Only re-queue if it's a network error, not a permanent 404
-      if (error.message !== 'Failed to send batch') {
-          this.batch = [...currentBatch, ...this.batch];
+      this.retryAttempts++;
+      const backoffMs = Math.min(500 * Math.pow(2, this.retryAttempts - 1), 8000);
+      console.warn(`[Analytics] Ingestion attempt ${this.retryAttempts} failed (${error.message}). Retrying in ${backoffMs}ms...`);
+      
+      if (this.retryAttempts >= this.maxRetryAttempts) {
+        console.warn(`[Analytics] Reached max retry attempts (${this.maxRetryAttempts}). Retaining queued events in storage for next session.`);
+        this.retryAttempts = 0;
+        return;
       }
+
+      this.timer = setTimeout(() => this.flush(), backoffMs);
     } finally {
       this.isFlushing = false;
-      if (this.batch.length > 0 && !this.timer) {
-        this.timer = setTimeout(() => this.flush(), this.batchInterval);
-      }
     }
   }
 }
