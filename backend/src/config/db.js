@@ -649,7 +649,7 @@ module.exports = {
     }
     try {
       const { rows } = await pool.query(
-        'SELECT * FROM projects WHERE id::text = $1 OR public_key = $1 LIMIT 1',
+        'SELECT * FROM projects WHERE id::text = $1 OR public_key::text = $1 LIMIT 1',
         [String(idOrKey)]
       );
       return rows[0] || null;
@@ -668,7 +668,7 @@ module.exports = {
     }
     try {
       const { rows } = await pool.query(
-        'SELECT id, owner_id FROM projects WHERE id::text = $1 OR public_key = $1 LIMIT 1',
+        'SELECT id, owner_id FROM projects WHERE id::text = $1 OR public_key::text = $1 LIMIT 1',
         [String(projectId)]
       );
       if (rows.length === 0) return false;
