@@ -35,6 +35,9 @@ const identify = async (req, res) => {
         };
       }
 
+      // Hosted events reference the identity registry. Create the identity before linking events.
+      await client.query('INSERT INTO users (id) VALUES ($1) ON CONFLICT (id) DO NOTHING', [userId]);
+
       // Historical backfill for unassigned events
       const updateQuery = `
         UPDATE events

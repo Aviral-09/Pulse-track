@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS projects (
 
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY,
-    anonymous_id TEXT UNIQUE NOT NULL,
+    anonymous_id TEXT UNIQUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS events (
     project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
     event_name TEXT NOT NULL,
     anonymous_id TEXT NOT NULL,
-    user_id UUID,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
     properties JSONB,
     page_url TEXT,
     user_agent TEXT,

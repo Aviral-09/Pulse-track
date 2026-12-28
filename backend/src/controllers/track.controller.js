@@ -2,6 +2,13 @@ const db = require('../config/db');
 const cache = require('../utils/cache');
 const { eventSchema, batchEventSchema } = require('../schemas/events.schema');
 
+async function registerUsers(client, userIds) {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length) {
+    await client.query('INSERT INTO users (id) SELECT DISTINCT UNNEST($1::uuid[]) ON CONFLICT (id) DO NOTHING', [ids]);
+  }
+}
+
 const trackSingle = async (req, res) => {
   try {
     const validatedData = eventSchema.parse(req.body);
@@ -43,7 +50,10 @@ const trackSingle = async (req, res) => {
       ];
     }
 
-    await db.query(query, values);
+    await db.withTransaction(async client => {
+      await registerUsers(client, [validatedData.user_id]);
+      await client.query(query, values);
+    });
     cache.invalidateProject(projectId);
     res.status(200).json({ success: true });
   } catch (error) {
@@ -90,7 +100,10 @@ const trackBatch = async (req, res) => {
       params = [projectIds, userIds, anonymousIds, eventNames, properties, timestamps];
     }
     
-    await db.query(query, params);
+    await db.withTransaction(async client => {
+      await registerUsers(client, userIds);
+      await client.query(query, params);
+    });
     cache.invalidateProject(projectId);
     
     res.status(200).json({ success: true, count: events.length });
