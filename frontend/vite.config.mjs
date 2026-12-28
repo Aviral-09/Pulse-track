@@ -1,9 +1,26 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const sdkFile = fileURLToPath(new URL('./src/sdk/analytics.js', import.meta.url));
+const sdkAsset = () => ({
+    name: 'publish-pulsetrack-sdk',
+    configureServer(server) {
+        server.middlewares.use('/pulsetrack-sdk.js', (_req, res) => {
+            res.setHeader('Content-Type', 'text/javascript');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.end(readFileSync(sdkFile, 'utf8'));
+        });
+    },
+    generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'pulsetrack-sdk.js', source: readFileSync(sdkFile, 'utf8') });
+    }
+});
 
 export default defineConfig({
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), sdkAsset()],
     // STABILIZED DEV SERVER CONFIGURATION
     server: {
         host: "localhost", // Force localhost instead of 0.0.0.0 to prevent ERR_NETWORK_CHANGED

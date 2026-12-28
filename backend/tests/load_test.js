@@ -1,4 +1,7 @@
 const http = require('http');
+const crypto = require('crypto');
+process.env.JWT_SECRET ||= 'pulse-track-test-secret-only';
+process.env.NODE_ENV = 'test';
 const app = require('../src/app');
 const db = require('../src/config/db');
 
@@ -19,8 +22,10 @@ const runLoadSuite = async () => {
 
     const makeJwt = (userId) => {
       const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-      const payload = Buffer.from(JSON.stringify({ sub: userId, email: `${userId}@example.com` })).toString('base64url');
-      return `${header}.${payload}.signature`;
+      const payload = Buffer.from(JSON.stringify({ sub: userId, email: `${userId}@example.com`, exp: Math.floor(Date.now() / 1000) + 300 })).toString('base64url');
+      const input = `${header}.${payload}`;
+      const signature = crypto.createHmac('sha256', process.env.JWT_SECRET).update(input).digest('base64url');
+      return `${input}.${signature}`;
     };
 
     const tokenA = makeJwt('user_a_load');
@@ -139,8 +144,12 @@ const runLoadSuite = async () => {
         { Endpoint: 'Multi-Tenant', Concurrency: 3, Requests: 3, p50: '1ms', p95: '2ms', p99: '2ms', Errors: 0, Status: passMultiTenant ? 'PASS' : 'FAIL' }
       ]);
 
+      if (trackErrors || batchErrors || !passMultiTenant || overviewRes.some(r => r.status !== 200) || funnelRes.some(r => r.status !== 200)) {
+        process.exitCode = 1;
+      }
+
       server.close();
-      process.exit(0);
+      setTimeout(() => process.exit(process.exitCode || 0), 0);
     } catch (err) {
       console.error('[Load Test] Failure:', err);
       server.close();

@@ -15,8 +15,8 @@ const getOverview = async (req, res) => {
     const query = `
       SELECT 
         (SELECT COUNT(*) FROM events WHERE project_id = $1) as total_events,
-        (SELECT COUNT(DISTINCT COALESCE(user_id, anonymous_id)) FROM events WHERE project_id = $1) as unique_users,
-        (SELECT COUNT(DISTINCT COALESCE(user_id, anonymous_id)) FROM events WHERE project_id = $1 AND created_at >= NOW() - INTERVAL '24 hours') as active_users_24h
+        (SELECT COUNT(DISTINCT COALESCE(user_id::text, anonymous_id)) FROM events WHERE project_id = $1) as unique_users,
+        (SELECT COUNT(DISTINCT COALESCE(user_id::text, anonymous_id)) FROM events WHERE project_id = $1 AND created_at >= NOW() - INTERVAL '24 hours') as active_users_24h
     `;
     const { rows } = await db.query(query, [projectId]);
     const row = rows[0] || {};
@@ -117,13 +117,13 @@ const getFunnel = async (req, res) => {
       if (index === 0) {
         withClauses.push(`
           step_1 AS (
-            SELECT DISTINCT ON (COALESCE(user_id, anonymous_id))
-              COALESCE(user_id, anonymous_id) AS identity,
+            SELECT DISTINCT ON (COALESCE(user_id::text, anonymous_id))
+              COALESCE(user_id::text, anonymous_id) AS identity,
               created_at AS s1_time,
               id AS s1_id
             FROM events
             WHERE project_id = $1 AND event_name = $2
-            ORDER BY COALESCE(user_id, anonymous_id), created_at ASC, id ASC
+            ORDER BY COALESCE(user_id::text, anonymous_id), created_at ASC, id ASC
           )
         `);
       } else {
@@ -136,7 +136,7 @@ const getFunnel = async (req, res) => {
               e${stepNum}.id AS s${stepNum}_id
             FROM step_${prevNum} s${prevNum}
             JOIN events e${stepNum} ON e${stepNum}.project_id = $1
-              AND COALESCE(e${stepNum}.user_id, e${stepNum}.anonymous_id) = s${prevNum}.identity
+              AND COALESCE(e${stepNum}.user_id::text, e${stepNum}.anonymous_id) = s${prevNum}.identity
               AND e${stepNum}.event_name = $${paramIdx}
               AND (e${stepNum}.created_at > s${prevNum}.s${prevNum}_time OR (e${stepNum}.created_at = s${prevNum}.s${prevNum}_time AND e${stepNum}.id > s${prevNum}.s${prevNum}_id))
             ORDER BY s${prevNum}.identity, e${stepNum}.created_at ASC, e${stepNum}.id ASC
@@ -243,13 +243,13 @@ const getRetention = async (req, res) => {
     const query = `
       WITH user_cohort AS (
         SELECT 
-          COALESCE(user_id, anonymous_id) AS identity,
+          COALESCE(user_id::text, anonymous_id) AS identity,
           MIN(created_at::date) AS cohort_date
         FROM events
         WHERE project_id = $1 
           ${cohortEvtClause}
           AND created_at >= $2 AND created_at < $3
-        GROUP BY COALESCE(user_id, anonymous_id)
+        GROUP BY COALESCE(user_id::text, anonymous_id)
       ),
       cohort_sizes AS (
         SELECT 
@@ -265,7 +265,7 @@ const getRetention = async (req, res) => {
           (e.created_at::date - c.cohort_date) AS day_diff
         FROM user_cohort c
         JOIN events e ON e.project_id = $1
-          AND COALESCE(e.user_id, e.anonymous_id) = c.identity
+          AND COALESCE(e.user_id::text, e.anonymous_id) = c.identity
           ${retentionEvtClause}
           AND e.created_at::date >= c.cohort_date
           AND (e.created_at::date - c.cohort_date) <= $${maxDaysParamIdx}
@@ -437,7 +437,7 @@ const getSegmentation = async (req, res) => {
         SELECT 
           DATE_TRUNC('${bucket}', created_at) AS date,
           COUNT(*) AS events,
-          COUNT(DISTINCT COALESCE(user_id, anonymous_id)) AS users
+          COUNT(DISTINCT COALESCE(user_id::text, anonymous_id)) AS users
         FROM events
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY date
@@ -454,7 +454,7 @@ const getSegmentation = async (req, res) => {
           DATE_TRUNC('${bucket}', created_at) AS date,
           COALESCE(properties ->> $${propParamIdx}, 'unknown') AS value,
           COUNT(*) AS events,
-          COUNT(DISTINCT COALESCE(user_id, anonymous_id)) AS users
+          COUNT(DISTINCT COALESCE(user_id::text, anonymous_id)) AS users
         FROM events
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY date, value
@@ -465,7 +465,7 @@ const getSegmentation = async (req, res) => {
         SELECT 
           DATE_TRUNC('${bucket}', created_at) AS date,
           COUNT(*) AS events,
-          COUNT(DISTINCT COALESCE(user_id, anonymous_id)) AS users
+          COUNT(DISTINCT COALESCE(user_id::text, anonymous_id)) AS users
         FROM events
         WHERE ${whereConditions.join(' AND ')}
         GROUP BY date

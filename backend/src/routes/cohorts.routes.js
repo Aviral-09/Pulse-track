@@ -10,7 +10,7 @@ router.use(requireAuth);
 
 // GET /v1/cohorts?project_id=...
 router.get('/', requireProjectAccess, async (req, res) => {
-  const { project_id } = req.query;
+  const project_id = req.projectId;
   try {
     const { rows } = await db.query(
       'SELECT * FROM cohorts WHERE project_id = $1 ORDER BY created_at DESC',
@@ -25,7 +25,7 @@ router.get('/', requireProjectAccess, async (req, res) => {
 
 // POST /v1/cohorts
 router.post('/', requireProjectAccess, async (req, res) => {
-  const { project_id, name, description = '', definition } = req.body;
+  const { name, description = '', definition } = req.body; const project_id = req.projectId;
   if (!project_id || !name || !definition) {
     return res.status(400).json({ error: 'project_id, name, and definition are required' });
   }
@@ -50,7 +50,7 @@ router.post('/', requireProjectAccess, async (req, res) => {
 
 // POST /v1/cohorts/preview
 router.post('/preview', requireProjectAccess, async (req, res) => {
-  const { project_id, definition } = req.body;
+  const { definition } = req.body; const project_id = req.projectId;
   if (!project_id || !definition) {
     return res.status(400).json({ error: 'project_id and definition are required' });
   }

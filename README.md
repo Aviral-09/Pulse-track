@@ -1,48 +1,54 @@
-# Product Analysis System (Event-Based Analytics)
+# PulseTrack
 
-A production-grade, high-performance event analytics system inspired by Amplitude. Built with Node.js, Express, PostgreSQL (Supabase), and React.
+PulseTrack is an event analytics dashboard with a React/Vite frontend and an Express/PostgreSQL API.
 
-## System Architecture
+## Requirements
 
-1. **Tracking SDK (Client)**: A lightweight JavaScript SDK that auto-captures context (UA, URL, IDs) and pushes events to the ingestion API.
-2. **Event Ingestion API (Backend)**: Fast, non-blocking API that validates and persists raw events using strictly optimized SQL.
-3. **Database (PostgreSQL)**: Scalable event storage with partial indexing for fast analytics queries.
-4. **Analytics Engine**: Uses SQL CTEs and window functions to compute complex metrics like sequential funnels on-the-fly.
-5. **Dashboard (Frontend)**: Real-time visualization of KPIs, event distribution, and conversion funnels.
+- Node.js 20 or newer
+- PostgreSQL (Supabase is supported)
+- A Supabase project for email/password authentication, or another issuer that signs compatible JWTs
 
-## Event Flow
+## Local setup
 
-1. User interacts with the UI -> `analytics.track('event_name', { props })`.
-2. SDK attaches `anonymous_id`, `page_url`, `user_agent`, and `timestamp`.
-3. Event is POSTed to `/v1/track`.
-4. Backend validates schema using **Zod**.
-5. Event is inserted into the `events` table via raw SQL (Target ingestion time: <50ms).
-6. Dashboard fetches aggregated data from `/v1/analytics/*`.
+1. Copy `backend/.env.example` to `backend/.env` and set `DATABASE_URL` and JWT verification settings.
+2. Copy `frontend/.env.example` to `frontend/.env` and set the public Supabase URL and anon key.
+3. Apply the base schema and migrations to the target PostgreSQL database. Run the SQL in `backend/supabase_migration.sql`, followed by the numbered files in `backend/migrations/`.
+4. Install and run each app in separate terminals:
 
-## Scaling & Limitations
+```sh
+cd backend && npm ci && npm start
+cd frontend && npm ci && npm run dev
+```
 
-- **Current Scaling**: Logically handles millions of events. The `idx_events_name_time` index allows fast filtering on high-volume datasets.
-- **Bottlenecks**: 
-  - Direct DB insertion might slow down at massive scale (>10k events/sec).
-  - Funnel queries on billions of rows without materialization could become slow.
-- **Production Upgrades**:
-  - **Queueing**: Add Kafka or RabbitMQ between the API and DB to handle traffic spikes.
-  - **Pre-aggregation**: Use TimescaleDB or Postgres Materialized Views for overnight aggregations.
-  - **Identity Stitching**: Implement a background job to merge `anonymous_id` to `user_id` across historical events once a user logs in.
-  - **ClickHouse**: For true "infinite" scale, migrate the `events` table to a columnar store like ClickHouse.
+Open the Vite URL printed in the frontend terminal. Sign in or create an account through Supabase Auth. The frontend stores access and refresh tokens in browser local storage; protect the app from cross-site scripting and use HTTPS in every deployed environment.
 
-## Setup Instructions
+## Environment
 
-### Backend
-1. `cd backend`
-2. `npm install`
-3. Check `.env` (configure with your Supabase Transaction Pooler URL)
-4. `node index.js`
+The backend accepts HS256 JWTs signed with `JWT_SECRET` or `SUPABASE_JWT_SECRET`. For Supabase asymmetric RS256 or ES256 access tokens, set `SUPABASE_URL` or `JWT_JWKS_URL`; public signing keys are cached for five minutes. Optional `JWT_ISSUER` and `JWT_AUDIENCE` further constrain accepted tokens. Production startup fails when the database or JWT verification configuration is missing.
 
-### Frontend
-1. `cd frontend`
-2. `npm install`
-3. `npm run dev`
+`CORS_ORIGINS` is a comma-separated list of allowed browser origins in production. It is intentionally permissive in development and test mode. Never put server secrets in frontend environment variables.
 
-### Database Schema
-The schema is designed for Supabase. You can find the production-ready schema definitions or apply the provided Supabase migration SQL. Tables include `users` and `events` optimized with composite indexes and GIN for JSONB properties.
+## Validation
+
+```sh
+cd backend && npm test
+cd backend && npm run test:load
+cd frontend && npm test
+```
+
+The backend integration and load suites use an in-memory mock database and signed test JWTs. They validate application behavior and contracts, not PostgreSQL query compatibility, migrations, RLS behavior, or real database performance. The frontend `npm test` runs a production build smoke check; it is not a browser interaction suite.
+
+## API overview
+
+- `POST /v1/track` and `POST /v1/track/batch`: public event ingestion, authorized by project public key
+- `POST /v1/identity/identify`: authenticated identity stitching
+- `/v1/analytics/*`: authenticated analytics and project management
+- `/v1/cohorts`: authenticated cohort management
+- `/health`: process liveness
+- `/ready`: database readiness
+- `/metrics`: Prometheus metrics
+
+The dashboard and analytics endpoints require a valid signed access token. Event ingestion uses the project's public key and should be rate limited at the edge for high traffic.
+
+## Production deployment and real SQL verification
+Use the repository root in Vercel (not only frontend/); the root vercel.json routes /api/* to Express and all other traffic to Vite. Configure DATABASE_URL and Supabase JWT verification on the backend; configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY for the frontend build. Apply 004_event_id.sql before enabling the updated ingestion service. The existing database is not changed by local tests. Configure CORS_ORIGINS with the exact external application origins permitted to send SDK events. The built SDK is served from /pulsetrack-sdk.js; initialize it with the deployed /api/v1 URL. For a disposable local PostgreSQL database named pulse_audit, apply the base schema and migrations and run node tests/postgres_audit.js from backend/. This validates real SQL and authorization separately from mock tests.

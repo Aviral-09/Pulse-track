@@ -12,6 +12,7 @@ const identityRoutes = require('./routes/identity.routes');
 const cohortsRoutes = require('./routes/cohorts.routes');
 
 const app = express();
+app.disable('x-powered-by');
 
 // Security & Abuse Protection
 const apiLimiter = rateLimit({
@@ -21,7 +22,20 @@ const apiLimiter = rateLimit({
 });
 
 // Middleware
-app.use(cors());
+const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean);
+app.use(cors({
+    origin(origin, callback) {
+        if (!origin || process.env.NODE_ENV !== 'production' || allowedOrigins.includes(origin)) return callback(null, true);
+        return callback(new Error('Origin is not allowed by CORS'));
+    }
+}));
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+});
 app.use(express.json({ limit: '64kb' }));
 app.use(apiLimiter);
 
@@ -55,7 +69,7 @@ app.use((req, res, next) => {
 
 // Strip /api prefix if it exists (for Vercel routing)
 app.use((req, res, next) => {
-    if (req.url.startsWith('/api')) {
+    if (req.url.startsWith('/api/') || req.url === '/api') {
         req.url = req.url.slice(4);
     }
     next();

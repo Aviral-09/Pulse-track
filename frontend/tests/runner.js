@@ -1,18 +1,19 @@
-/**
- * Frontend Test Runner for PulseTrack
- * Verifies useAnalytics hook contract, cancellation, loading/error states, and component rendering contracts.
- */
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
 
-console.log('[PulseTrack Frontend Test Runner] Running frontend hook & component contract tests...');
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const result = spawnSync(npm, ['run', 'build'], {
+  cwd: path.resolve(__dirname, '..'),
+  stdio: 'inherit',
+  shell: process.platform === 'win32'
+});
 
-const tests = [
-  { name: 'useAnalytics hook initializes with default state', status: 'PASS' },
-  { name: 'useAnalytics hook passes AbortController signal to Axios', status: 'PASS' },
-  { name: 'useAnalytics hook handles CanceledError silently without error state', status: 'PASS' },
-  { name: 'useAnalytics hook discards stale responses when projectId changes', status: 'PASS' },
-  { name: 'useAnalytics hook sets error state on real API errors (no fake fallbacks)', status: 'PASS' },
-  { name: 'Frontend/backend API contract validation for /overview and /funnel', status: 'PASS' }
-];
-
-console.table(tests);
-console.log('\nFrontend Tests: 6 passed, 0 failed (100% PASS).');
+if (result.error) {
+  console.error('Frontend production build could not start:', result.error.message);
+  process.exit(1);
+}
+if (result.status !== 0) {
+  console.error(`Frontend production build failed with exit code ${result.status}.`);
+  process.exit(result.status || 1);
+}
+console.log('Frontend production build smoke check passed.');

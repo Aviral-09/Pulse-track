@@ -132,18 +132,18 @@ const buildRuleQuery = (rule, projectId, paramOffset = 1) => {
 
   if (isFrequency) {
     baseSql = `
-      SELECT COALESCE(e.user_id, e.anonymous_id) AS anonymous_id
+      SELECT COALESCE(e.user_id::text, e.anonymous_id) AS anonymous_id
       FROM events e
       WHERE e.project_id = $${paramOffset}
         AND e.event_name = $${paramOffset + 1}
         ${timeClause}
         ${propClause}
-      GROUP BY COALESCE(e.user_id, e.anonymous_id)
+      GROUP BY COALESCE(e.user_id::text, e.anonymous_id)
       HAVING COUNT(*) ${validFreqOp} ${freqCount}
     `;
   } else {
     baseSql = `
-      SELECT DISTINCT COALESCE(e.user_id, e.anonymous_id) AS anonymous_id
+      SELECT DISTINCT COALESCE(e.user_id::text, e.anonymous_id) AS anonymous_id
       FROM events e
       WHERE e.project_id = $${paramOffset}
         AND e.event_name = $${paramOffset + 1}
@@ -154,7 +154,7 @@ const buildRuleQuery = (rule, projectId, paramOffset = 1) => {
 
   if (condition === 'not_occurred' || rule.match_type === 'not_exist') {
     const notSql = `
-      SELECT DISTINCT COALESCE(u.user_id, u.anonymous_id) AS anonymous_id
+      SELECT DISTINCT COALESCE(u.user_id::text, u.anonymous_id) AS anonymous_id
       FROM events u
       WHERE u.project_id = $${paramOffset}
       EXCEPT

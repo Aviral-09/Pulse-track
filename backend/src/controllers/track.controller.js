@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const cache = require('../utils/cache');
 const { eventSchema, batchEventSchema } = require('../schemas/events.schema');
 
 const trackSingle = async (req, res) => {
@@ -43,6 +44,7 @@ const trackSingle = async (req, res) => {
     }
 
     await db.query(query, values);
+    cache.invalidateProject(projectId);
     res.status(200).json({ success: true });
   } catch (error) {
     console.error('Tracking Error:', error);
@@ -76,19 +78,20 @@ const trackBatch = async (req, res) => {
     if (hasEventIds) {
       query = `
         INSERT INTO events (project_id, user_id, anonymous_id, event_name, properties, created_at, event_id)
-        SELECT * FROM UNNEST($1::uuid[], $2::text[], $3::text[], $4::text[], $5::jsonb[], $6::timestamptz[], $7::text[])
+        SELECT * FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::text[], $5::jsonb[], $6::timestamptz[], $7::text[])
         ON CONFLICT (project_id, event_id) DO NOTHING
       `;
       params = [projectIds, userIds, anonymousIds, eventNames, properties, timestamps, eventIds];
     } else {
       query = `
         INSERT INTO events (project_id, user_id, anonymous_id, event_name, properties, created_at)
-        SELECT * FROM UNNEST($1::uuid[], $2::text[], $3::text[], $4::text[], $5::jsonb[], $6::timestamptz[])
+        SELECT * FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::text[], $5::jsonb[], $6::timestamptz[])
       `;
       params = [projectIds, userIds, anonymousIds, eventNames, properties, timestamps];
     }
     
     await db.query(query, params);
+    cache.invalidateProject(projectId);
     
     res.status(200).json({ success: true, count: events.length });
   } catch (error) {
@@ -114,7 +117,6 @@ const deleteUserData = async (req, res) => {
       await client.query('BEGIN');
       await client.query('DELETE FROM events WHERE user_id = $1 AND project_id = $2', [userId, projectId]);
       await client.query('DELETE FROM identity_merges WHERE user_id = $1 AND project_id = $2', [userId, projectId]);
-      await client.query('DELETE FROM users WHERE id = $1', [userId]);
       await client.query('COMMIT');
     }
     if (client.release) client.release();

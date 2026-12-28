@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { analytics } from '../sdk/analytics';
+import { getAuthToken } from '../utils/auth';
 import { ShoppingCart, CheckCircle, Eye, UserPlus, RotateCcw, Zap } from 'lucide-react';
 
 const actions = [
@@ -14,7 +15,8 @@ const DemoActions = ({ onTrack }) => {
     const [active, setActive] = useState(null);
 
     const triggerEvent = async (name, props = {}) => {
-        await analytics.track(name, props);
+        analytics.track(name, props);
+        await analytics.flush();
         if (onTrack) onTrack();
     };
 
@@ -23,7 +25,7 @@ const DemoActions = ({ onTrack }) => {
         setTimeout(() => setActive(null), 800);
 
         if (action.name === 'identify') {
-            await analytics.identify(crypto.randomUUID());
+            await analytics.identify(crypto.randomUUID(), getAuthToken());
             if (onTrack) onTrack();
         } else if (action.name === 'reset') {
             analytics.reset();

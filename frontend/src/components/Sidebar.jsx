@@ -12,6 +12,7 @@ import {
     Activity,
     LogOut,
 } from 'lucide-react';
+import { setAuthToken } from '../utils/auth';
 
 
 /* ─── Sidebar ────────────────────────────────────────────────────────────────── */
@@ -35,10 +36,11 @@ const Sidebar = ({ activeTab, setActiveTab, enabledModules = [], isOpen, onClose
     );
 
     const handleSignOut = () => {
+        setAuthToken(null);
         localStorage.removeItem('pulsetrack_sdk_installed');
         localStorage.removeItem('pulsetrack_anonymous_id');
         sessionStorage.clear();
-        navigate('/');
+        navigate('/login', { replace: true });
     };
 
     return (
@@ -55,9 +57,8 @@ const Sidebar = ({ activeTab, setActiveTab, enabledModules = [], isOpen, onClose
             <nav
                 className={`Sidebar_sidebar fixed lg:static inset-y-0 left-0 transition-transform duration-300 z-50 lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
                 style={{
-                    background: 'rgba(10,14,23,0.9)',
-                    backdropFilter: 'blur(24px)',
-                    borderRight: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(9,13,18,0.96)',
+                    borderRight: '1px solid rgba(255,255,255,0.075)',
                 }}
             >
                 {/* Logo */}
@@ -69,12 +70,11 @@ const Sidebar = ({ activeTab, setActiveTab, enabledModules = [], isOpen, onClose
                         }}
                         className="flex items-center gap-3 group"
                     >
-                        <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all duration-300 group-hover:scale-110"
-                            style={{ background: 'linear-gradient(135deg, #3b82f6, #06b6d4)', boxShadow: '0 0 12px rgba(59,130,246,0.4)' }}>
-                            <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                        <div className="w-8 h-8 rounded-[11px] flex items-center justify-center shrink-0 transition-all duration-300 group-hover:scale-105"
+                            style={{ background: 'linear-gradient(145deg, #c2f5dc, #68c79e)', boxShadow: '0 5px 18px rgba(104,199,158,.18)' }}>
+                            <Activity size={16} className="text-[#092117]" strokeWidth={2.5} />
                         </div>
-                        <span className="text-base font-extrabold tracking-tight uppercase text-white"
-                            style={{ fontFamily: "'Cabinet Grotesk', sans-serif" }}>PulseTrack</span>
+                        <span className="text-[15px] font-semibold tracking-[-.03em] text-white">PulseTrack</span>
                     </button>
                     <button onClick={onClose} className="lg:hidden text-slate-500 hover:text-white transition-colors p-1">
                         <X size={18} />
@@ -83,8 +83,8 @@ const Sidebar = ({ activeTab, setActiveTab, enabledModules = [], isOpen, onClose
 
                 {/* Nav items */}
                 <div className="flex-1 py-6 px-3 space-y-0.5 overflow-y-auto overflow-x-hidden">
-                    <p className="text-[9px] font-bold uppercase tracking-widest text-slate-600 px-3 mb-4">
-                        Analytics Suite
+                    <p className="text-[9px] font-bold uppercase tracking-[.2em] text-slate-600 px-3 mb-3">
+                        Workspace
                     </p>
                     {navItems.map((item) => {
                         const Icon = item.icon;
@@ -93,22 +93,22 @@ const Sidebar = ({ activeTab, setActiveTab, enabledModules = [], isOpen, onClose
                             <button
                                 key={item.id}
                                 onClick={() => { setActiveTab(item.id); if (window.innerWidth < 1024) onClose(); }}
-                                className="w-full group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 relative overflow-hidden"
+                                className="w-full group flex items-center gap-3 px-3 py-[9px] rounded-[10px] transition-all duration-200 relative overflow-hidden"
                                 style={{
-                                    background: isActive ? 'rgba(59,130,246,0.12)' : 'transparent',
-                                    border: isActive ? '1px solid rgba(59,130,246,0.2)' : '1px solid transparent',
-                                    color: isActive ? '#ffffff' : 'rgba(148,163,184,0.8)',
+                                    background: isActive ? 'rgba(130,220,174,0.09)' : 'transparent',
+                                    border: isActive ? '1px solid rgba(130,220,174,0.13)' : '1px solid transparent',
+                                    color: isActive ? '#e8f8ef' : 'rgba(148,163,184,0.72)',
                                 }}
                                 onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; }}
                                 onMouseLeave={e => { if (!isActive) e.currentTarget.style.background = 'transparent'; }}
                             >
                                 {isActive && (
                                     <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-4 rounded-full"
-                                        style={{ background: 'linear-gradient(180deg, #3b82f6, #06b6d4)', boxShadow: '0 0 8px rgba(59,130,246,0.6)' }} />
+                                        style={{ background: '#8fe0b4', boxShadow: '0 0 8px rgba(143,224,180,0.45)' }} />
                                 )}
                                 <Icon size={16} className="shrink-0 transition-colors duration-200"
-                                    style={{ color: isActive ? '#60a5fa' : 'rgba(100,116,139,0.9)' }} />
-                                <span className="text-xs font-semibold">{item.label}</span>
+                                    style={{ color: isActive ? '#a8edc5' : 'rgba(100,116,139,0.9)' }} />
+                                <span className="text-[12px] font-medium">{item.label}</span>
                             </button>
                         );
                     })}
@@ -121,13 +121,13 @@ const Sidebar = ({ activeTab, setActiveTab, enabledModules = [], isOpen, onClose
                         className="flex items-center gap-3 p-2.5 rounded-xl"
                         style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)' }}
                     >
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
-                            style={{ background: 'linear-gradient(135deg, #3b82f6, #6366f1)', boxShadow: '0 0 10px rgba(59,130,246,0.3)' }}>
-                            AV
+                        <div className="w-8 h-8 rounded-[10px] flex items-center justify-center text-xs font-bold text-[#b9eacc] shrink-0"
+                            style={{ background: 'rgba(143,224,180,.09)', border: '1px solid rgba(143,224,180,.16)' }}>
+                            <Activity size={14} />
                         </div>
                         <div className="flex-1 min-w-0">
-                            <p className="text-xs font-semibold text-white truncate">Senior Analyst</p>
-                            <p className="text-[10px] text-slate-500 truncate">V1.0.4-stable</p>
+                            <p className="text-xs font-semibold text-white truncate">PulseTrack Cloud</p>
+                            <p className="text-[10px] text-slate-500 truncate">Analytics workspace</p>
                         </div>
                         <div className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0"
                             style={{ boxShadow: '0 0 6px rgba(74,222,128,0.6)' }} />

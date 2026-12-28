@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Code2, Copy, Check, ArrowRight, AlertTriangle, Zap, ExternalLink, Terminal, Loader2, XCircle, RefreshCw, Radio } from 'lucide-react';
 import axios from 'axios';
+import { getAuthHeader } from '../utils/auth';
 
 const SDK_KEY = 'pulsetrack_sdk_installed';
 
@@ -26,46 +27,14 @@ const SDKGate = ({ projectKey, projectName, projectId, onConfirm }) => {
     // Use projectId OR publicKey as fallback for the mock demo project
     const checkId = projectId || publicKey;
 
+    const origin = window.location.origin;
+    const importLine = `import { analytics } from '${origin}/pulsetrack-sdk.js';`;
+    const initLine = `analytics.init('${publicKey}', { apiUrl: '${origin}/api/v1' });`;
     const snippets = {
-        npm: `// 1. Import the local SDK in your app entry point (e.g. main.js, _app.js)
-import { analytics } from './sdk/analytics';
-
-// 2. Initialize it
-analytics.init('${publicKey}');
-
-// 3. Track your first event to verify
-analytics.track('page_view', { source: 'organic' });`,
-
-        script: `<!-- Add this before </head> in your HTML -->
-<script>
-  (function(w,d,s,l,i){
-    w[l]=w[l]||[];
-    var f=d.getElementsByTagName(s)[0];
-    var j=d.createElement(s);
-    j.async=true;
-    j.src='https://cdn.pulsetrack.io/sdk.min.js';
-    j.setAttribute('data-key', i);
-    f.parentNode.insertBefore(j,f);
-  })(window,document,'script','PulseTrack','${publicKey}');
-  // Call this after the script loads:
-  // PulseTrack.track('page_view');
-</script>`,
-
-        react: `// In your React app root (e.g. App.jsx or main.jsx)
-import { useEffect } from 'react';
-import { analytics } from './sdk/analytics';
-
-function App() {
-  useEffect(() => {
-    analytics.init('${publicKey}');
-    // This event is what we detect to verify installation:
-    analytics.track('page_view');
-  }, []);
-
-  return <YourApp />;
-}`,
+        npm: `${importLine}\n${initLine}\nanalytics.track('page_view', { source: 'organic' });`,
+        script: `<script type="module">\n  ${importLine}\n  ${initLine}\n  analytics.track('page_view');\n</script>`,
+        react: `import { useEffect } from 'react';\n${importLine}\n\n// In your app's effect:\nuseEffect(() => {\n  ${initLine}\n  analytics.track('page_view');\n}, []);`
     };
-
     const handleCopy = () => {
         navigator.clipboard.writeText(snippets[tab]);
         setCopied(true);

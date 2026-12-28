@@ -75,15 +75,17 @@ class AnalyticsSDK {
     }
   }
 
-  identify(userId) {
+  async identify(userId, authToken = null) {
     if (!this.projectId) {
       console.warn('[Analytics] SDK not initialized');
       return;
     }
     this.userId = userId;
-    fetch(`${this.apiUrl}/track/identify`, {
+    if (!authToken) return;
+    await this.flush();
+    return fetch(`${this.apiUrl}/track/identify`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
       body: JSON.stringify({
         project_id: this.projectId,
         anonymous_id: this.anonymousId,
@@ -121,7 +123,7 @@ class AnalyticsSDK {
         page_url: typeof window !== 'undefined' ? window.location.href : '',
         user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : ''
       },
-      created_at: new Date().toISOString()
+      timestamp: new Date().toISOString()
     };
 
     this.batch.push(event);
@@ -143,7 +145,7 @@ class AnalyticsSDK {
     if (this.batch.length === 0 || this.isFlushing) return;
 
     this.isFlushing = true;
-    const currentBatch = [...this.batch];
+    const currentBatch = this.batch.filter(event => event.project_id === this.batch[0].project_id).slice(0, 100);
     clearTimeout(this.timer);
     this.timer = null;
 
@@ -159,7 +161,7 @@ class AnalyticsSDK {
         const status = response.status;
 
         // Non-retriable 4xx client errors: remove from queue to prevent infinite loop
-        if (status >= 400 && status < 500 && status !== 429 && status !== 408) {
+        if (status >= 400 && status < 500 && status !== 429 && status !== 408 && status !== 404) {
           console.warn(`[Analytics] Non-retriable HTTP ${status} error. Removing batch from queue.`);
           this.batch = this.batch.filter(e => !currentBatch.some(cb => cb.event_id === e.event_id));
           this.saveQueueToStorage();
@@ -175,7 +177,8 @@ class AnalyticsSDK {
       this.batch = this.batch.filter(e => !ackIds.has(e.event_id));
       this.saveQueueToStorage();
       this.retryAttempts = 0;
-      console.log(`[Analytics] Successfully delivered batch of ${currentBatch.length} events`);
+            console.log(`[Analytics] Successfully delivered batch of ${currentBatch.length} events`);
+      if (this.batch.length > 0) this.timer = setTimeout(() => this.flush(), this.batchInterval);
     } catch (error) {
       this.retryAttempts++;
       const backoffMs = Math.min(500 * Math.pow(2, this.retryAttempts - 1), 8000);

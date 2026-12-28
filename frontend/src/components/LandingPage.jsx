@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { analytics } from '../sdk/analytics';
 import { 
@@ -26,9 +26,9 @@ import {
 import ShinyText from './ShinyText';
 import TrueFocus from './TrueFocus';
 import TargetCursor from './TargetCursor';
-import LaserFlow from './LaserFlow';
 import DocsView from './DocsView';
-import NeuralNetwork3D from './NeuralNetwork3D';
+const LaserFlow = lazy(() => import('./LaserFlow'));
+const NeuralNetwork3D = lazy(() => import('./NeuralNetwork3D'));
 
 export default function LandingPage() {
     const navigate = useNavigate();
@@ -290,7 +290,7 @@ export default function LandingPage() {
                         {/* Laser Flow Effect Container */}
                         <div className="absolute inset-0 w-full h-full pointer-events-none rounded-3xl overflow-hidden z-0">
                             <div className="absolute inset-0 opacity-80 scale-110">
-                                <LaserFlow 
+                                <Suspense fallback={null}><LaserFlow
                                     color="#00d2ff" 
                                     fogIntensity={0.65} 
                                     wispDensity={1.2}
@@ -299,7 +299,7 @@ export default function LandingPage() {
                                     horizontalSizing={0.85}
                                     mouseTiltStrength={0.01}
                                     horizontalBeamOffset={0.0}
-                                />
+                                /></Suspense>
                             </div>
                             {/* Subtle fade overlay */}
                             <div className="absolute inset-0 bg-gradient-to-t from-[#020617] via-transparent to-[#020617] opacity-60"></div>
@@ -663,7 +663,7 @@ export default function LandingPage() {
                         <div 
                             className="md:col-span-3 w-full h-[350px] flex items-center justify-center relative overflow-hidden rounded-2xl"
                         >
-                            <NeuralNetwork3D />
+                            <Suspense fallback={<div className="h-full w-full" />}><NeuralNetwork3D /></Suspense>
                         </div>
 
                     </div>

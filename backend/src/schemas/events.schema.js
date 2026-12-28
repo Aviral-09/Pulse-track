@@ -5,9 +5,9 @@ const eventSchema = z.object({
   event_id: z.string().optional().nullable(),
   id: z.string().optional().nullable(),
   user_id: z.string().uuid().optional().nullable(),
-  anonymous_id: z.string(),
-  event_name: z.string().min(1).max(255),
-  properties: z.record(z.any()).optional().default({}),
+  anonymous_id: z.string().trim().min(1).max(255),
+  event_name: z.string().trim().min(1).max(255),
+  properties: z.record(z.string(), z.unknown()).optional().default({}),
   timestamp: z.string().datetime().optional()
 });
 

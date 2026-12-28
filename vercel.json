@@ -1,13 +1,25 @@
 {
-  "experimentalServices": {
+  "services": {
     "frontend": {
-      "entrypoint": "frontend",
-      "routePrefix": "/",
-      "framework": "vite"
+      "root": "frontend/",
+      "framework": "vite",
+      "headers": [
+        { "source": "/pulsetrack-sdk.js", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] }
+      ],
+      "rewrites": [
+        { "source": "/login", "destination": "/index.html" },
+        { "source": "/dashboard", "destination": "/index.html" },
+        { "source": "/onboarding", "destination": "/index.html" }
+      ]
     },
     "backend": {
-      "entrypoint": "backend",
-      "routePrefix": "/api"
+      "root": "backend/",
+      "framework": "express",
+      "entrypoint": "src/app.js"
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
 }

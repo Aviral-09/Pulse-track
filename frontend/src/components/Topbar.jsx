@@ -6,11 +6,10 @@ import {
     Calendar,
     ChevronDown,
     Database,
-    Search,
-    Bell,
     Users,
     Menu,
     Check,
+    Activity,
 } from 'lucide-react';
 
 /* ─── Custom Dropdown — portal-based so it escapes overflow:hidden parents ── */
@@ -62,10 +61,10 @@ const DropdownSelect = ({ icon: Icon, options, value, onChange, minWidth = 90 })
                 left: coords.left,
                 zIndex: 99999,
                 width: panelWidth,
-                background: 'rgba(8,12,22,0.98)',
+                background: 'rgba(15,20,26,0.99)',
                 border: '1px solid rgba(255,255,255,0.1)',
                 borderRadius: 16,
-                boxShadow: '0 24px 64px rgba(0,0,0,0.8), 0 0 0 1px rgba(59,130,246,0.06)',
+                boxShadow: '0 24px 64px rgba(0,0,0,0.8), 0 0 0 1px rgba(159,231,189,0.05)',
                 backdropFilter: 'blur(28px)',
                 WebkitBackdropFilter: 'blur(28px)',
                 maxHeight: 360,
@@ -89,8 +88,8 @@ const DropdownSelect = ({ icon: Icon, options, value, onChange, minWidth = 90 })
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                                 padding: '9px 16px',
-                                background: isActive ? 'rgba(59,130,246,0.1)' : 'transparent',
-                                color: isActive ? '#93c5fd' : '#94a3b8',
+                                background: isActive ? 'rgba(143,224,180,0.09)' : 'transparent',
+                                color: isActive ? '#b9edce' : '#94a3b8',
                                 fontSize: 12,
                                 fontWeight: isActive ? 700 : 500,
                                 border: 'none',
@@ -99,11 +98,11 @@ const DropdownSelect = ({ icon: Icon, options, value, onChange, minWidth = 90 })
                                 transition: 'background 0.15s, color 0.15s',
                                 whiteSpace: 'nowrap',
                             }}
-                            onMouseEnter={e => { e.currentTarget.style.background = isActive ? 'rgba(59,130,246,0.12)' : 'rgba(255,255,255,0.05)'; e.currentTarget.style.color = '#fff'; }}
-                            onMouseLeave={e => { e.currentTarget.style.background = isActive ? 'rgba(59,130,246,0.1)' : 'transparent'; e.currentTarget.style.color = isActive ? '#93c5fd' : '#94a3b8'; }}
+                            onMouseEnter={e => { e.currentTarget.style.background = isActive ? 'rgba(143,224,180,0.12)' : 'rgba(255,255,255,0.05)'; e.currentTarget.style.color = '#fff'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = isActive ? 'rgba(143,224,180,0.09)' : 'transparent'; e.currentTarget.style.color = isActive ? '#b9edce' : '#94a3b8'; }}
                         >
                             <span>{opt.label}</span>
-                            {isActive && <Check size={11} style={{ color: '#60a5fa', flexShrink: 0 }} />}
+                            {isActive && <Check size={11} style={{ color: '#9fe7bd', flexShrink: 0 }} />}
                         </button>
                     );
                 })}
@@ -119,9 +118,9 @@ const DropdownSelect = ({ icon: Icon, options, value, onChange, minWidth = 90 })
                 onClick={() => setOpen(o => !o)}
                 className="flex items-center gap-2 rounded-full px-3.5 py-1.5 border transition-all duration-200 select-none"
                 style={{
-                    background: open ? 'rgba(59,130,246,0.1)' : 'rgba(255,255,255,0.05)',
-                    borderColor: open ? 'rgba(59,130,246,0.35)' : 'rgba(255,255,255,0.08)',
-                    boxShadow: open ? '0 0 12px rgba(59,130,246,0.15)' : 'none',
+                    background: open ? 'rgba(143,224,180,0.08)' : 'rgba(255,255,255,0.035)',
+                    borderColor: open ? 'rgba(143,224,180,0.24)' : 'rgba(255,255,255,0.075)',
+                    boxShadow: open ? '0 0 12px rgba(143,224,180,0.06)' : 'none',
                     minWidth,
                     backdropFilter: 'blur(12px)',
                 }}
@@ -161,26 +160,19 @@ const Topbar = ({
     useEffect(() => {
         if (currentProject?.id) {
             axios.get(`/api/v1/analytics/usage?project_id=${currentProject.id}`, { headers: getAuthHeader() })
-                .then(res => {
-                    setUsage(res.data?.usage_limit_events
-                        ? res.data
-                        : { current_month_events: 45000, usage_limit_events: 100000 });
-                })
-                .catch(() => setUsage({ current_month_events: 45000, usage_limit_events: 100000 }));
+                .then(res => setUsage(res.data || null))
+                .catch(() => setUsage(null));
 
             axios.get(`/api/v1/cohorts?project_id=${currentProject.id}`, { headers: getAuthHeader() })
                 .then(res => setCohorts(Array.isArray(res.data) ? res.data : []))
-                .catch(() => setCohorts([
-                    { id: '1', name: 'Power Users' },
-                    { id: '2', name: 'New Signups' },
-                ]));
+                .catch(() => setCohorts([]));
         } else {
             setCohorts([]);
         }
     }, [currentProject]);
 
     const usagePercent = usage
-        ? Math.min(Math.round((usage.current_month_events / usage.usage_limit_events) * 100), 100)
+        ? Math.min(Math.round((usage.current_month_events / Math.max(usage.usage_limit_events, 1)) * 100), 100)
         : 0;
 
     const projectOptions = projects.map(p => ({ value: String(p.id), label: p.name }));
@@ -213,9 +205,9 @@ const Topbar = ({
             <header
                 className="flex flex-col lg:flex-row w-full lg:items-center justify-between gap-3 py-3 px-4 lg:px-6 shrink-0 lg:h-[64px]"
                 style={{
-                    background: 'rgba(10,14,23,0.85)',
-                    backdropFilter: 'blur(20px)',
-                    borderBottom: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(9,13,18,0.84)',
+                    backdropFilter: 'blur(18px)',
+                    borderBottom: '1px solid rgba(255,255,255,0.065)',
                 }}
             >
                 {/* Left */}
@@ -229,8 +221,7 @@ const Topbar = ({
                             >
                                 <Menu size={14} />
                             </button>
-                            <h1 className="text-base font-extrabold tracking-tight text-white whitespace-nowrap select-none"
-                                style={{ fontFamily: "'Cabinet Grotesk', sans-serif" }}>
+                            <h1 className="text-[15px] font-semibold tracking-[-.02em] text-white whitespace-nowrap select-none">
                                 {pageTitle}
                             </h1>
                         </div>
@@ -242,11 +233,6 @@ const Topbar = ({
                                 style={{ background: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.08)' }}
                             >
                                 <RefreshCw size={12} />
-                            </button>
-                            <button className="p-2 rounded-xl border transition-all relative text-slate-400"
-                                style={{ background: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.08)' }}>
-                                <Bell size={12} />
-                                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" />
                             </button>
                         </div>
                     </div>
@@ -301,14 +287,10 @@ const Topbar = ({
 
                 {/* Right */}
                 <div className="hidden md:flex items-center gap-3">
-                    {/* Search */}
-                    <div className="hidden lg:flex items-center gap-2 rounded-full px-4 py-1.5 border cursor-text transition-all"
-                        style={{ background: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.07)' }}
-                        onMouseEnter={e => e.currentTarget.style.borderColor = 'rgba(59,130,246,0.3)'}
-                        onMouseLeave={e => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.07)'}
-                    >
-                        <Search size={11} className="text-slate-600" />
-                        <span className="text-[10px] font-medium text-slate-600 uppercase tracking-widest">Search telemetry...</span>
+                    <div className="hidden lg:flex items-center gap-2 rounded-full px-3 py-1.5 border"
+                        style={{ background: 'rgba(255,255,255,0.025)', borderColor: 'rgba(255,255,255,0.06)' }}>
+                        <Activity size={11} className="text-emerald-200/70" />
+                        <span className="text-[9px] font-semibold text-slate-400 tracking-[.1em] uppercase">Auto refresh · 30 sec</span>
                     </div>
 
                     {/* Sync */}
@@ -321,15 +303,7 @@ const Topbar = ({
                         <RefreshCw size={12} />
                     </button>
 
-                    {/* Notifications */}
-                    <button
-                        className="p-2 rounded-full border transition-all relative text-slate-400 hover:text-white hover:border-blue-500/30"
-                        style={{ background: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.08)' }}
-                    >
-                        <Bell size={12} />
-                        <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full"
-                            style={{ background: '#ef4444', boxShadow: '0 0 6px rgba(239,68,68,0.6)' }} />
-                    </button>
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-semibold text-slate-200 border border-white/10 bg-white/[.04]" title="Workspace account">PT</div>
                 </div>
             </header>
         </>

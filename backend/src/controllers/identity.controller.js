@@ -1,11 +1,12 @@
 const db = require('../config/db');
+const cache = require('../utils/cache');
 const logger = require('../utils/logger');
 const { z } = require('zod');
 
 const identifySchema = z.object({
   project_id: z.string().uuid(),
   anonymous_id: z.string().trim().min(1, 'anonymous_id is required'),
-  user_id: z.string().trim().min(1, 'user_id is required')
+  user_id: z.string().uuid()
 });
 
 const identify = async (req, res) => {
@@ -57,6 +58,7 @@ const identify = async (req, res) => {
       return res.status(result.status).json({ error: result.error, existing_user_id: result.existing_user_id });
     }
 
+    cache.invalidateProject(projectId);
     res.status(200).json(result);
   } catch (error) {
     logger.error('Identify Error:', { error: error.message, request_id: req.id });

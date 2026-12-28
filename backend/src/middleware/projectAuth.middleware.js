@@ -11,26 +11,27 @@ const requireProjectAccess = async (req, res, next) => {
   }
 
   // Extract project_id from query, body, or route parameters
-  const projectId = 
-    req.query.project_id || 
-    req.body.project_id || 
-    req.params.projectId || 
-    req.params.id;
+  const ids = [req.query.project_id, req.body?.project_id, req.params.projectId, req.params.id]
+    .filter(value => value !== undefined && value !== null);
+  if (ids.some(value => typeof value !== 'string') || new Set(ids).size > 1) {
+    return res.status(400).json({ error: 'Conflicting or invalid project identifiers' });
+  }
+  const projectId = ids[0];
 
   if (!projectId) {
     return res.status(400).json({ error: 'project_id required' });
   }
 
   try {
-    const isOwner = await db.userOwnsProject(req.user.id, projectId);
-    if (!isOwner) {
+    const project = await db.getProjectByIdOrKey(projectId);
+    if (!project || !(await db.userOwnsProject(req.user.id, project.id))) {
       return res.status(403).json({ error: 'Forbidden' });
     }
-    req.projectId = projectId;
+    req.projectId = project.id;
     next();
   } catch (err) {
     console.error('Project Authorization Error:', err);
-    return res.status(403).json({ error: 'Forbidden' });
+    return res.status(500).json({ error: 'Unable to verify project access' });
   }
 };
 

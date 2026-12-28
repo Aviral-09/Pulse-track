@@ -1,4 +1,5 @@
 const express = require('express');
+const { z } = require('zod');
 const router = express.Router();
 const { getOverview, getTopEvents, getEventsCount, getFunnel, getRetention, getSegmentation } = require('../controllers/analytics.controller');
 const { requireAuth } = require('../middleware/auth.middleware');
@@ -28,7 +29,7 @@ router.get('/segmentation', requireProjectAccess, getSegmentation);
 
 // GET /v1/analytics/verify-sdk?project_id=...
 router.get('/verify-sdk', requireProjectAccess, async (req, res) => {
-  const { project_id } = req.query;
+  const project_id = req.projectId;
   try {
     const { rows } = await db.query(
       'SELECT COUNT(*) as event_count FROM events WHERE project_id = $1 AND event_name = $2',
@@ -37,16 +38,15 @@ router.get('/verify-sdk', requireProjectAccess, async (req, res) => {
     const count = parseInt(rows[0]?.event_count || rows[0]?.count || 0, 10);
     return res.json({ verified: count > 0, event_count: count });
   } catch (err) {
-    const mockEvents = db.getMockEvents ? db.getMockEvents() : [];
-    const count = mockEvents.filter(e => String(e.project_id) === String(project_id) && e.event_name === 'page_view').length;
-    return res.json({ verified: count > 0, event_count: count });
+    console.error('SDK verification error:', err);
+    return res.status(500).json({ error: 'Unable to verify SDK events' });
   }
 });
 
 // GET /v1/analytics/events — list events with counts
 router.get('/events', requireProjectAccess, async (req, res) => {
   try {
-    const { project_id } = req.query;
+    const project_id = req.projectId;
     const { rows } = await db.query(
       `SELECT event_name, COUNT(*) as count, MAX(created_at) as last_seen
        FROM events WHERE project_id = $1
@@ -62,7 +62,7 @@ router.get('/events', requireProjectAccess, async (req, res) => {
 
 // GET /v1/analytics/usage — event usage / plan info for a project
 router.get('/usage', requireProjectAccess, async (req, res) => {
-  const { project_id } = req.query;
+  const project_id = req.projectId;
   try {
     const { rows } = await db.query(
       `SELECT COUNT(*) as current_month_events FROM events WHERE project_id = $1`,
@@ -85,23 +85,24 @@ router.get('/usage', requireProjectAccess, async (req, res) => {
 router.get('/projects', async (req, res) => {
   try {
     const { rows } = await db.query(
-      'SELECT * FROM projects WHERE owner_id = $1 OR owner_id IS NULL ORDER BY created_at DESC',
+      'SELECT * FROM projects WHERE owner_id = $1 ORDER BY created_at DESC',
       [req.user.id]
     );
-    const mockProjects = db.getMockProjects ? db.getMockProjects() : [];
-    const filteredMock = mockProjects.filter(p => !p.owner_id || String(p.owner_id) === String(req.user.id));
-    res.json(rows.length > 0 ? rows : filteredMock);
+    res.json(rows);
   } catch (err) {
-    const mockProjects = db.getMockProjects ? db.getMockProjects() : [];
-    const filteredMock = mockProjects.filter(p => !p.owner_id || String(p.owner_id) === String(req.user.id));
-    res.json(filteredMock);
+    console.error('Project list error:', err);
+    res.status(500).json({ error: 'Unable to list projects' });
   }
 });
 
 // POST /v1/analytics/projects — create project associated with req.user.id
 router.post('/projects', async (req, res) => {
-  const { name, product_type = 'custom' } = req.body;
-  if (!name) return res.status(400).json({ error: 'Project name required' });
+  const parsed = z.object({
+    name: z.string().trim().min(1).max(120),
+    product_type: z.enum(['ecommerce', 'content', 'saas', 'custom']).default('custom')
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid project details', details: parsed.error.issues });
+  const { name, product_type } = parsed.data;
 
   const DEFAULT_MODULES = {
     ecommerce: ['events', 'funnel', 'revenue', 'conversion', 'segmentation'],
@@ -119,19 +120,8 @@ router.post('/projects', async (req, res) => {
     );
     res.status(201).json(rows[0]);
   } catch (err) {
-    const mockProjects = db.getMockProjects ? db.getMockProjects() : [];
-    const newProject = {
-      id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
-      name,
-      owner_id: req.user.id,
-      public_key: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
-      plan_type: 'free',
-      product_type,
-      enabled_modules: modules,
-      created_at: new Date().toISOString()
-    };
-    mockProjects.push(newProject);
-    res.status(201).json(newProject);
+    console.error('Project creation error:', err);
+    res.status(500).json({ error: 'Unable to create project' });
   }
 });
 
@@ -139,26 +129,22 @@ router.post('/projects', async (req, res) => {
 router.patch('/projects/:id/config', requireProjectAccess, async (req, res) => {
   const { id } = req.params;
   const { enabled_modules } = req.body;
-  if (!Array.isArray(enabled_modules)) {
-    return res.status(400).json({ error: 'enabled_modules must be an array' });
+  const moduleNames = new Set(['events', 'funnel', 'revenue', 'conversion', 'segmentation', 'engagement', 'retention', 'feature_usage']);
+  if (!Array.isArray(enabled_modules) || enabled_modules.some(module => typeof module !== 'string' || !moduleNames.has(module))) {
+    return res.status(400).json({ error: 'enabled_modules must contain supported module names' });
   }
   try {
     const { rows } = await db.query(
-      `UPDATE projects SET enabled_modules = $1 WHERE id = $2 AND (owner_id = $3 OR owner_id IS NULL) RETURNING *`,
+      `UPDATE projects SET enabled_modules = $1 WHERE id = $2 AND owner_id = $3 RETURNING *`,
       [JSON.stringify(enabled_modules), id, req.user.id]
     );
-    const mockProjects = db.getMockProjects ? db.getMockProjects() : [];
     if (rows.length === 0) {
-      const proj = mockProjects.find(p => String(p.id) === String(id) && (!p.owner_id || String(p.owner_id) === String(req.user.id)));
-      if (proj) { proj.enabled_modules = enabled_modules; return res.json(proj); }
       return res.status(404).json({ error: 'Project not found' });
     }
     res.json(rows[0]);
   } catch (err) {
-    const mockProjects = db.getMockProjects ? db.getMockProjects() : [];
-    const proj = mockProjects.find(p => String(p.id) === String(id) && (!p.owner_id || String(p.owner_id) === String(req.user.id)));
-    if (proj) { proj.enabled_modules = enabled_modules; return res.json(proj); }
-    res.status(500).json({ error: err.message });
+    console.error('Project config update error:', err);
+    res.status(500).json({ error: 'Unable to update project configuration' });
   }
 });
 

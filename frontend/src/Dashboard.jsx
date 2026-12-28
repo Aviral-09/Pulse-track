@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
     Activity,
@@ -9,8 +10,6 @@ import {
     Settings,
     LineChart as LineChartIcon,
     RotateCcw,
-    TrendingUp,
-    Sparkles
 } from 'lucide-react';
 
 import AppShell from './components/AppShell';
@@ -35,27 +34,26 @@ const GlassCard = ({ children, className = '', onMouseMove, style = {} }) => (
         className={`relative overflow-hidden rounded-2xl border group transition-all duration-500 ${className}`}
         onMouseMove={onMouseMove}
         style={{
-            background: 'rgba(10,14,23,0.6)',
-            backdropFilter: 'blur(20px)',
-            borderColor: 'rgba(255,255,255,0.06)',
-            boxShadow: '0 4px 30px rgba(0,0,0,0.3)',
+            background: 'linear-gradient(145deg, rgba(20,27,34,.92), rgba(13,18,24,.96))',
+            borderColor: 'rgba(255,255,255,0.075)',
+            boxShadow: '0 14px 38px rgba(0,0,0,0.14)',
             ...style,
         }}
     >
         {/* Top edge shimmer on hover */}
         <div className="absolute top-0 left-0 right-0 h-px opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-            style={{ background: 'linear-gradient(90deg, transparent, rgba(59,130,246,0.3), transparent)' }} />
+            style={{ background: 'linear-gradient(90deg, transparent, rgba(159,231,189,0.25), transparent)' }} />
         {children}
     </div>
 );
 
 /* ─── Section header ─────────────────────────────────────────────────────────── */
 const SectionLabel = ({ children, badge }) => (
-    <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
-        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">{children}</h3>
+    <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: 'rgba(255,255,255,0.055)' }}>
+        <h3 className="text-[12px] font-semibold text-slate-200 tracking-[-.01em]">{children}</h3>
         {badge && (
             <span className="text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border"
-                style={{ color: '#60a5fa', borderColor: 'rgba(59,130,246,0.2)', background: 'rgba(59,130,246,0.08)' }}>
+                style={{ color: '#a7e8c2', borderColor: 'rgba(143,224,180,0.17)', background: 'rgba(143,224,180,0.055)' }}>
                 {badge}
             </span>
         )}
@@ -63,7 +61,7 @@ const SectionLabel = ({ children, badge }) => (
 );
 
 /* ─── Mouse glow overlay ─────────────────────────────────────────────────────── */
-const MouseGlow = ({ color = 'rgba(59,130,246,0.06)', size = 500 }) => (
+const MouseGlow = ({ color = 'rgba(143,224,180,0.035)', size = 500 }) => (
     <div
         className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
         style={{ background: `radial-gradient(${size}px circle at var(--mouse-x,50%) var(--mouse-y,50%), ${color}, transparent 70%)` }}
@@ -75,10 +73,10 @@ const BgDecorations = () => (
     <>
         {/* Dot grid */}
         <div className="fixed inset-0 pointer-events-none z-0"
-            style={{ background: 'linear-gradient(to right,rgba(255,255,255,0.018) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,0.018) 1px,transparent 1px)', backgroundSize: '50px 50px' }} />
+            style={{ background: 'linear-gradient(to right,rgba(255,255,255,0.012) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,0.012) 1px,transparent 1px)', backgroundSize: '58px 58px', maskImage: 'linear-gradient(to bottom, black, transparent 82%)' }} />
         {/* Ambient glows */}
         <div className="fixed top-[-10%] left-[30%] w-[700px] h-[700px] rounded-full pointer-events-none z-0"
-            style={{ background: 'radial-gradient(circle, rgba(29,78,216,0.08) 0%, transparent 70%)', filter: 'blur(0px)' }} />
+            style={{ background: 'radial-gradient(circle, rgba(87,139,111,0.07) 0%, transparent 70%)', filter: 'blur(0px)' }} />
         <div className="fixed bottom-[-5%] right-[10%] w-[500px] h-[500px] rounded-full pointer-events-none z-0"
             style={{ background: 'radial-gradient(circle, rgba(6,182,212,0.05) 0%, transparent 70%)' }} />
     </>
@@ -98,6 +96,7 @@ const ComingSoon = ({ icon: Icon, title, desc }) => (
 
 /* ─── Dashboard ──────────────────────────────────────────────────────────────── */
 const Dashboard = () => {
+    const navigate = useNavigate();
     const [projects, setProjects] = useState([]);
     const [selectedProject, setSelectedProject] = useState(null);
     const [timeRange, setTimeRange] = useState('24h');
@@ -118,24 +117,14 @@ const Dashboard = () => {
     useEffect(() => {
         axios.get('/api/v1/analytics/projects', { headers: getAuthHeader() })
             .then(res => {
-                if (Array.isArray(res.data) && res.data.length > 0) {
-                    setProjects(res.data);
-                    setSelectedProject(res.data[0]);
-                } else {
-                    const fallback = [
-                        { id: '78aedd6a-99c8-46cd-a4ae-552dde245911', name: 'Demo Project', public_key: '78aedd6a-99c8-46cd-a4ae-552dde245911', enabled_modules: ['events', 'funnel', 'retention', 'segmentation'] }
-                    ];
-                    setProjects(fallback);
-                    setSelectedProject(fallback[0]);
-                }
+                const ownedProjects = Array.isArray(res.data) ? res.data : [];
+                setProjects(ownedProjects);
+                setSelectedProject(ownedProjects[0] || null);
             })
             .catch(err => {
                 console.error('[Dashboard] Projects fetch error:', err);
-                const fallback = [
-                    { id: '78aedd6a-99c8-46cd-a4ae-552dde245911', name: 'Demo Project', public_key: '78aedd6a-99c8-46cd-a4ae-552dde245911', enabled_modules: ['events', 'funnel', 'retention', 'segmentation'] }
-                ];
-                setProjects(fallback);
-                setSelectedProject(fallback[0]);
+                setProjects([]);
+                setSelectedProject(null);
             });
     }, []);
 
@@ -165,7 +154,7 @@ const Dashboard = () => {
     const isModuleEnabled = (m) => enabledModules.includes(m);
 
     const pageTitle = {
-        overview: 'Overview', events: 'Real-time Events', funnel: 'Conversion Funnel',
+        overview: 'Overview', events: 'Event Activity', funnel: 'Conversion Funnel',
         segmentation: 'Segmentation', retention: 'Retention', cohorts: 'User Cohorts',
         logs: 'Audit Logs', settings: 'System Config'
     }[activeTab];
@@ -175,7 +164,7 @@ const Dashboard = () => {
             <BgDecorations />
 
             {/* SDK Gate */}
-            {!sdkInstalled && (
+            {selectedProject && !sdkInstalled && (
                 <SDKGate
                     projectKey={selectedProject?.public_key}
                     projectName={selectedProject?.name}
@@ -217,7 +206,9 @@ const Dashboard = () => {
                                         style={{ background: 'linear-gradient(135deg,#3b82f6,#06b6d4)', boxShadow: '0 0 20px rgba(59,130,246,0.4)' }}>
                                         <Zap size={16} className="text-white animate-pulse" />
                                     </div>
-                                    <p className="text-slate-500 text-xs font-bold uppercase tracking-widest">Initializing Data Streams...</p>
+                                    <p className="text-slate-300 text-sm font-semibold">No projects in this workspace yet.</p>
+                                    <p className="text-slate-500 text-xs mt-2">Create a project to start sending product events.</p>
+                                    <button onClick={() => navigate('/onboarding')} className="mt-5 rounded-lg bg-cyan-300 px-4 py-2 text-xs font-bold text-slate-950">Create your first project</button>
                                 </div>
                             </div>
                         ) : (
@@ -226,19 +217,30 @@ const Dashboard = () => {
                                 {activeTab === 'overview' && (
                                     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
 
+                                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                                            <div>
+                                                <p className="text-[9px] font-semibold uppercase tracking-[.23em] text-emerald-200/60">Product intelligence / Overview</p>
+                                                <h2 className="mt-2 text-[22px] font-semibold tracking-[-.035em] text-white">Signals for {selectedProject.name}</h2>
+                                                <p className="mt-1 text-[12px] text-slate-500">A clear view of activity, identity and conversion across your product.</p>
+                                            </div>
+                                            <div className="flex items-center gap-2 text-[10px] text-slate-500">
+                                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Data refreshes every 30 seconds
+                                            </div>
+                                        </div>
+
                                         {/* KPI row */}
-                                        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                                        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
                                             {isModuleEnabled('events') && (
-                                                <StatCard title="Total Events" value={overview.total_events || 0} icon={Activity} change="+12.4%" subtitle={`${timeRange} window`} glowColor="rgba(59,130,246,0.12)" />
+                                                <StatCard title="Events captured" value={overview.total_events || 0} icon={Activity} subtitle="All tracked activity" accent="#9fe7bd" />
                                             )}
-                                            {isModuleEnabled('engagement') && (
-                                                <StatCard title="Unique Users" value={overview.unique_users || 0} icon={Users} change="+8.2%" subtitle="Distinct identity" glowColor="rgba(6,182,212,0.1)" />
+                                            {isModuleEnabled('events') && (
+                                                <StatCard title="Unique users" value={overview.unique_users || 0} icon={Users} subtitle="Resolved and anonymous IDs" accent="#8bd4dc" />
                                             )}
-                                            {isModuleEnabled('engagement') && (
-                                                <StatCard title="Active Users" value={overview.active_users_24h || 0} icon={Zap} change="+21%" subtitle="Last 24 hours" glowColor="rgba(99,102,241,0.1)" />
+                                            {isModuleEnabled('events') && (
+                                                <StatCard title="Active users" value={overview.active_users_24h || 0} icon={Zap} subtitle="Seen in the last 24 hours" accent="#c0b3f2" />
                                             )}
                                             {isModuleEnabled('funnel') && (
-                                                <StatCard title="Conversion %" value={conversionRate} icon={BarChart3} change={conversionRate > 5 ? '+2.1%' : '-0.5%'} subtitle="Funnel completion" glowColor="rgba(234,179,8,0.08)" />
+                                                <StatCard title="Funnel completion" value={`${conversionRate}%`} icon={BarChart3} subtitle="First step to final step" accent="#f1c982" />
                                             )}
                                         </section>
 
@@ -247,7 +249,7 @@ const Dashboard = () => {
                                             {isModuleEnabled('funnel') && (
                                                 <GlassCard className="lg:col-span-8" onMouseMove={handleCardMouseMove}>
                                                     <MouseGlow />
-                                                    <SectionLabel badge="Identity-Stitched">Conversion Pipeline</SectionLabel>
+                                                    <SectionLabel badge="Sequential">Conversion pipeline</SectionLabel>
                                                     <FunnelView data={funnel} />
                                                 </GlassCard>
                                             )}
@@ -285,7 +287,7 @@ const Dashboard = () => {
                                         {isModuleEnabled('events') && (
                                             <GlassCard onMouseMove={handleCardMouseMove}>
                                                 <MouseGlow />
-                                                <SectionLabel badge="Live">Event Stream</SectionLabel>
+                                                <SectionLabel badge="Recent">Event activity</SectionLabel>
                                                 <EventTable events={events} />
                                             </GlassCard>
                                         )}

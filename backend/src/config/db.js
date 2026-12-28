@@ -1,4 +1,5 @@
 const { Pool } = require('pg');
+const crypto = require('crypto');
 require('dotenv').config();
 
 let useMock = false;
@@ -31,8 +32,13 @@ if (process.env.DATABASE_URL) {
     useMock = true;
   }
 } else {
-  console.warn('[Pulse-Track DB] WARNING: DATABASE_URL is not set. Falling back to Mock DB mode.');
-  useMock = true;
+  if (isProd) throw new Error('DATABASE_URL must be configured in production.');
+  if (process.env.ALLOW_MOCK_DB === 'true' || nodeEnv === 'test') {
+    console.warn('[Pulse-Track DB] Using in-memory mock database.');
+    useMock = true;
+  } else {
+    throw new Error('DATABASE_URL is required. Set ALLOW_MOCK_DB=true only for local development or tests.');
+  }
 }
 
 // In-memory mock storage
@@ -503,7 +509,7 @@ const mockQuery = async (text, params = []) => {
       if (!canonicalId) return;
       if (!userEvents[canonicalId]) userEvents[canonicalId] = [];
       userEvents[canonicalId].push({
-        id: e.id || e.created_at,
+        id: e.id || e.event_id || e.created_at,
         event_name: e.event_name,
         created_at: new Date(e.created_at).getTime()
       });
@@ -603,7 +609,7 @@ const mockQuery = async (text, params = []) => {
 
   if (queryLower.includes('select * from projects')) {
     const ownerId = params && params[0];
-    const rows = ownerId ? mockProjects.filter(p => !p.owner_id || String(p.owner_id) === String(ownerId)) : mockProjects;
+    const rows = ownerId ? mockProjects.filter(p => String(p.owner_id) === String(ownerId)) : mockProjects;
     return { rows };
   }
 
@@ -617,14 +623,7 @@ module.exports = {
     }
     try {
       return await pool.query(text, params);
-    } catch (err) {
-      if (err.code === 'ECONNREFUSED' || err.message.includes('connect')) {
-        console.warn('[Pulse-Track DB] Connection refused. Falling back to Mock DB dynamically.');
-        useMock = true;
-        return mockQuery(text, params);
-      }
-      throw err;
-    }
+    } catch (err) { throw err; }
   },
   getClient: async () => {
     if (useMock) {
@@ -635,14 +634,7 @@ module.exports = {
     }
     try {
       return await pool.connect();
-    } catch (err) {
-      console.warn('[Pulse-Track DB] Connection refused when getting client. Falling back to Mock DB.');
-      useMock = true;
-      return {
-        query: mockQuery,
-        release: () => {}
-      };
-    }
+    } catch (err) { throw err; }
   },
   getMockEvents: () => mockEvents,
   getMockProjects: () => mockProjects,
@@ -661,9 +653,7 @@ module.exports = {
         [String(idOrKey)]
       );
       return rows[0] || null;
-    } catch (err) {
-      return mockProjects.find(p => String(p.id) === String(idOrKey) || String(p.public_key) === String(idOrKey)) || null;
-    }
+    } catch (err) { throw err; }
   },
 
   /**
@@ -674,11 +664,6 @@ module.exports = {
     if (useMock) {
       const proj = mockProjects.find(p => String(p.id) === String(projectId) || String(p.public_key) === String(projectId));
       if (!proj) return false;
-      // If project has no owner assigned (legacy/demo), assign or allow, otherwise match owner_id
-      if (!proj.owner_id) {
-        proj.owner_id = String(userId);
-        return true;
-      }
       return String(proj.owner_id) === String(userId);
     }
     try {
@@ -688,25 +673,23 @@ module.exports = {
       );
       if (rows.length === 0) return false;
       const proj = rows[0];
-      if (!proj.owner_id) {
-        // Claim unowned legacy project
-        await pool.query('UPDATE projects SET owner_id = $1 WHERE id = $2', [userId, proj.id]);
-        return true;
-      }
       return String(proj.owner_id) === String(userId);
-    } catch (err) {
-      const proj = mockProjects.find(p => String(p.id) === String(projectId) || String(p.public_key) === String(projectId));
-      if (!proj) return false;
-      if (!proj.owner_id) {
-        proj.owner_id = String(userId);
-        return true;
-      }
-      return String(proj.owner_id) === String(userId);
-    }
+    } catch (err) { throw err; }
   },
   withTransaction: async (callback) => {
     if (useMock) {
-      return callback({ query: mockQuery, release: () => {} });
+      const eventSnapshot = structuredClone(mockEvents);
+      const projectSnapshot = structuredClone(mockProjects);
+      const rollback = () => {
+        mockEvents.splice(0, mockEvents.length, ...eventSnapshot);
+        mockProjects.splice(0, mockProjects.length, ...projectSnapshot);
+      };
+      try {
+        return await callback({ query: mockQuery, release: () => {} });
+      } catch (err) {
+        rollback();
+        throw err;
+      }
     }
     const client = await pool.connect();
     try {

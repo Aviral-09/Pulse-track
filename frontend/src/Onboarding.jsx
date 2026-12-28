@@ -18,7 +18,7 @@ import { getAuthHeader } from './utils/auth';
 
 const Onboarding = () => {
     const navigate = useNavigate();
-    const [step, setStep] = useState(1);
+    const [step, setStep] = useState(2);
     const [loading, setLoading] = useState(false);
     const [project, setProject] = useState({ name: '', environment: 'prod', product_type: 'saas' });
     const [createdProject, setCreatedProject] = useState(null);
@@ -81,8 +81,19 @@ const Onboarding = () => {
     };
 
     const simulateEvent = async (name) => {
-        await analytics.track(name, { source: 'onboarding_sim' });
-        setSimulatedCount(c => c + 1);
+        analytics.track(name, { source: 'onboarding_sim' });
+        await analytics.flush();
+        try {
+            const response = await axios.get('/api/v1/analytics/verify-sdk', {
+                params: { project_id: createdProject.id }, headers: getAuthHeader()
+            });
+            if (response.data.verified) {
+                setSimulatedCount(c => c + 1);
+                markSdkInstalled();
+            }
+        } catch (error) {
+            console.error('Could not verify event delivery', error);
+        }
     };
 
     const sdkSnippet = `import { analytics } from './sdk/analytics';
@@ -241,7 +252,7 @@ analytics.track('page_view');`;
                             <span>The SDK handles anonymous IDs and offline retries automatically.</span>
                         </div>
                         <button
-                            onClick={() => { markSdkInstalled(); nextStep(); }}
+                            onClick={nextStep}
                             className="w-full bg-[var(--accent-primary)] text-[color:var(--text-inverted)] font-bold py-4 rounded-2xl hover:opacity-90 transition-colors"
                         >
                             I've Added the Snippet

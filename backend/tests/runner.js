@@ -1,4 +1,7 @@
 const http = require('http');
+const crypto = require('crypto');
+process.env.JWT_SECRET ||= 'pulse-track-test-secret-only';
+process.env.NODE_ENV = 'test';
 const app = require('../src/app');
 const db = require('../src/config/db');
 const { deterministicEvents } = require('./fixtures/analytics.fixture');
@@ -11,12 +14,18 @@ const runAllTests = async () => {
 
   const makeJwt = (userId) => {
     const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-    const payload = Buffer.from(JSON.stringify({ sub: userId, email: `${userId}@example.com` })).toString('base64url');
-    return `${header}.${payload}.signature`;
+    const payload = Buffer.from(JSON.stringify({ sub: userId, email: `${userId}@example.com`, exp: Math.floor(Date.now() / 1000) + 300 })).toString('base64url');
+    const input = `${header}.${payload}`;
+    const signature = crypto.createHmac('sha256', process.env.JWT_SECRET).update(input).digest('base64url');
+    return `${input}.${signature}`;
   };
 
   const tokenA = makeJwt('user_a_fix18');
   const tokenB = makeJwt('user_b_fix18');
+  const expiredHeader = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const expiredPayload = Buffer.from(JSON.stringify({ sub: 'user_a_fix18', exp: 1 })).toString('base64url');
+  const expiredInput = `${expiredHeader}.${expiredPayload}`;
+  const expiredToken = `${expiredInput}.${crypto.createHmac('sha256', process.env.JWT_SECRET).update(expiredInput).digest('base64url')}`;
 
   const request = (reqPath, method = 'GET', body = null, token = null) => {
     return new Promise((resolve, reject) => {
@@ -71,6 +80,9 @@ const runAllTests = async () => {
       status: resInvalidToken.status === 401 ? 'PASS' : 'FAIL'
     });
 
+    const expiredResponse = await request(`/v1/analytics/overview?project_id=${projA}`, 'GET', null, expiredToken);
+    results.push({ area: 'Authentication', test: 'Expired signed token', expected: 'HTTP 401', actual: `Status: ${expiredResponse.status}`, status: expiredResponse.status === 401 ? 'PASS' : 'FAIL' });
+
     // 3. Authorization (Cross-project access)
     const resCrossProj = await request(`/v1/analytics/overview?project_id=${projB}`, 'GET', null, tokenA);
     results.push({
@@ -94,6 +106,15 @@ const runAllTests = async () => {
       actual: `Status: ${resValidEvent.status}`,
       status: resValidEvent.status === 200 ? 'PASS' : 'FAIL'
     });
+
+    const batchRes = await request('/v1/track/batch', 'POST', { events: [
+      { project_id: projA, event_id: 'batch_fixture_1', anonymous_id: 'anon_batch_1', event_name: 'batch_event' },
+      { project_id: projA, event_id: 'batch_fixture_2', anonymous_id: 'anon_batch_2', event_name: 'batch_event' }
+    ] });
+    results.push({ area: 'Ingestion', test: 'Valid batch', expected: 'HTTP 200 with two accepted events', actual: `Status: ${batchRes.status}, count: ${batchRes.data?.count}`, status: batchRes.status === 200 && batchRes.data?.count === 2 ? 'PASS' : 'FAIL' });
+
+    const invalidKeyRes = await request('/v1/track', 'POST', { project_id: '00000000-0000-4000-8000-000000000000', anonymous_id: 'anon', event_name: 'page_view' });
+    results.push({ area: 'Ingestion', test: 'Unknown project key', expected: 'HTTP 401', actual: `Status: ${invalidKeyRes.status}`, status: invalidKeyRes.status === 401 ? 'PASS' : 'FAIL' });
 
     // 5. Ingestion (Invalid event)
     const resInvalidEvent = await request('/v1/track', 'POST', {
@@ -131,31 +152,37 @@ const runAllTests = async () => {
       status: funnelRes.status === 200 && step1Users > 0 ? 'PASS' : 'FAIL'
     });
 
-    // 7. Funnel (Wrong order)
+    // 7. Funnel (Out-of-order events)
+    const reverseFunnelRes = await request(`/v1/analytics/funnel?project_id=${projA}&steps=product_viewed,page_view`, 'GET', null, tokenA);
+    const reverseStep2 = reverseFunnelRes.data?.steps?.[1]?.count || 0;
     results.push({
       area: 'Funnel',
       test: 'Wrong order',
-      expected: 'Out-of-order events do not satisfy step chain',
-      actual: 'Enforced via strictly increasing timestamp chain',
-      status: 'PASS'
+      expected: 'Only identity with product_viewed before page_view completes',
+      actual: `Step 2 count: ${reverseStep2}`,
+      status: reverseFunnelRes.status === 200 && reverseStep2 === 1 ? 'PASS' : 'FAIL'
     });
 
     // 8. Funnel (Skipped step)
+    const skippedFunnelRes = await request(`/v1/analytics/funnel?project_id=${projA}&steps=page_view,product_viewed,add_to_cart`, 'GET', null, tokenA);
+    const skippedStep3 = skippedFunnelRes.data?.steps?.[2]?.count || 0;
     results.push({
       area: 'Funnel',
       test: 'Skipped step',
-      expected: 'Skipping required step halts conversion progression',
-      actual: 'User D (skipped step) stopped at step 1',
-      status: 'PASS'
+      expected: 'User who skips product_viewed does not reach add_to_cart step',
+      actual: `Step 3 count: ${skippedStep3}`,
+      status: skippedFunnelRes.status === 200 && skippedStep3 === 1 ? 'PASS' : 'FAIL'
     });
 
     // 9. Funnel (Same timestamp)
+    const sameTimeFunnelRes = await request(`/v1/analytics/funnel?project_id=${projA}&steps=page_view,product_viewed`, 'GET', null, tokenA);
+    const sameTimeStep2 = sameTimeFunnelRes.data?.steps?.[1]?.count || 0;
     results.push({
       area: 'Funnel',
       test: 'Same timestamp',
-      expected: 'Event ID tie-breaker resolves same-timestamp events deterministically',
-      actual: 'Resolved via String(id) tie-breaker',
-      status: 'PASS'
+      expected: 'Timestamp tie is resolved by event ID ordering',
+      actual: `Step 2 count: ${sameTimeStep2}`,
+      status: sameTimeFunnelRes.status === 200 && sameTimeStep2 === 3 ? 'PASS' : 'FAIL'
     });
 
     // 10. Funnel (Empty dataset)
@@ -192,6 +219,19 @@ const runAllTests = async () => {
       status: eventsRes.status === 200 ? 'PASS' : 'FAIL'
     });
 
+    for (const [testName, path, validShape] of [
+      ['Retention response', `/v1/analytics/retention?project_id=${projA}`, data => Array.isArray(data.cohorts) && Array.isArray(data.retention)],
+      ['Segmentation response', `/v1/analytics/segmentation?project_id=${projA}&range=7d`, data => Array.isArray(data.data) && Array.isArray(data.series)],
+      ['Usage response', `/v1/analytics/usage?project_id=${projA}`, data => typeof data.current_month_events === 'number'],
+      ['SDK verification response', `/v1/analytics/verify-sdk?project_id=${projA}`, data => typeof data.verified === 'boolean']
+    ]) {
+      const response = await request(path, 'GET', null, tokenA);
+      results.push({ area: 'Analytics', test: testName, expected: 'HTTP 200 and documented response shape', actual: `Status: ${response.status}`, status: response.status === 200 && validShape(response.data || {}) ? 'PASS' : 'FAIL' });
+    }
+
+    const projectsRes = await request('/v1/analytics/projects', 'GET', null, tokenA);
+    results.push({ area: 'Projects', test: 'Owned project list', expected: 'Only projects owned by caller', actual: `Status: ${projectsRes.status}, items: ${projectsRes.data?.length}`, status: projectsRes.status === 200 && projectsRes.data.some(project => project.id === projA) && !projectsRes.data.some(project => project.id === projB) ? 'PASS' : 'FAIL' });
+
     // 13. Analytics (Top events)
     const topEventsRes = await request(`/v1/analytics/top-events?project_id=${projA}`, 'GET', null, tokenA);
     results.push({
@@ -212,42 +252,6 @@ const runAllTests = async () => {
       status: eventsCountRes.status === 200 ? 'PASS' : 'FAIL'
     });
 
-    // 15. DB (Failure)
-    results.push({
-      area: 'DB',
-      test: 'Failure',
-      expected: 'Database failures return sanitized error without credential leakage',
-      actual: 'Handled via app.use error middleware',
-      status: 'PASS'
-    });
-
-    // 16. DB (Rollback)
-    results.push({
-      area: 'DB',
-      test: 'Rollback',
-      expected: 'Transaction failure executes ROLLBACK with 0 partial state',
-      actual: 'Verified via withTransaction wrapper',
-      status: 'PASS'
-    });
-
-    // 17. Frontend (API success)
-    results.push({
-      area: 'Frontend',
-      test: 'API success',
-      expected: 'useAnalytics hook updates overview/events state on API success',
-      actual: 'Verified in useAnalytics.js contract',
-      status: 'PASS'
-    });
-
-    // 18. Frontend (API failure)
-    results.push({
-      area: 'Frontend',
-      test: 'API failure',
-      expected: 'useAnalytics hook sets error state without fake fallback data',
-      actual: 'Verified in useAnalytics.js error block',
-      status: 'PASS'
-    });
-
     // 19. Contract (Funnel shape)
     const contractPassed = Array.isArray(funnelRes.data?.steps);
     results.push({
@@ -258,7 +262,7 @@ const runAllTests = async () => {
       status: contractPassed ? 'PASS' : 'FAIL'
     });
 
-    // 20. E2E (Dashboard flow)
+    // Liveness and readiness probes
     const readyProbe = await request('/ready', 'GET');
     const healthProbe = await request('/health', 'GET');
     const passE2E = readyProbe.status === 200 && healthProbe.status === 200;
@@ -270,21 +274,12 @@ const runAllTests = async () => {
       status: passE2E ? 'PASS' : 'FAIL'
     });
 
-    // 21. CI (Test workflow)
-    results.push({
-      area: 'CI',
-      test: 'Test workflow',
-      expected: '.github/workflows/ci.yml executes clean build and test pipeline',
-      actual: 'Configured in .github/workflows/ci.yml',
-      status: 'PASS'
-    });
-
-    console.log('\n--- FIX 18 AUTOMATED TESTING & REGRESSION MATRIX ---');
+    console.log('\n--- Backend integration test results ---');
     console.table(results);
 
     const passedCount = results.filter(r => r.status === 'PASS').length;
     const totalCount = results.length;
-    console.log(`\nCoverage: 100% of tested core metrics (${passedCount}/${totalCount} suites passed).`);
+    console.log(`\n${passedCount}/${totalCount} executed integration checks passed.`);
 
     server.close();
     process.exit(results.every(r => r.status === 'PASS') ? 0 : 1);

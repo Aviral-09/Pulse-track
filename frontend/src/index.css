@@ -1,7 +1,6 @@
-@import "tailwindcss";
-
 /* ── Font stacks ─────────────────────────────────────────────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+@import "tailwindcss";
 
 /* ── Animations ──────────────────────────────────────────────────────────────── */
 @keyframes portal-pulse {
@@ -30,10 +29,10 @@
 @layer base {
   :root, html.dark {
     /* Landing-page palette */
-    --bg-primary:         #020617;
-    --bg-primary-rgb:     2, 6, 23;
-    --bg-secondary:       #0a0e17;
-    --bg-secondary-rgb:   10, 14, 23;
+    --bg-primary:         #090d12;
+    --bg-primary-rgb:     9, 13, 18;
+    --bg-secondary:       #10161d;
+    --bg-secondary-rgb:   16, 22, 29;
     --bg-tertiary:        rgba(255,255,255,0.03);
 
     --text-primary:       #ffffff;
@@ -45,7 +44,7 @@
     --border-normal:      rgba(255,255,255,0.06);
     --border-hover:       rgba(255,255,255,0.12);
 
-    --accent-primary:     #3b82f6;
+    --accent-primary:     #9fe7bd;
     --accent-secondary:   #ffffff;
     --accent-cyan:        #06b6d4;
 
@@ -61,9 +60,9 @@ html, body, #root { margin: 0; }
 body {
   margin: 0;
   padding: 0;
-  background-color: #020617;
+  background-color: #090d12;
   color: #ffffff;
-  font-family: 'Inter', 'Satoshi', system-ui, sans-serif;
+  font-family: 'DM Sans', system-ui, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -86,7 +85,9 @@ body {
   height: 100vh;
   width: 100vw;
   overflow: hidden;
-  background: #020617;
+  background:
+    radial-gradient(ellipse at 74% -20%, rgba(94, 148, 121, .075), transparent 42%),
+    #090d12;
 }
 
 .shared_container {
@@ -120,37 +121,35 @@ body {
 
 /* ── Glass card (shared) ─────────────────────────────────────────────────────── */
 .glass-card {
-  background: rgba(10,14,23,0.6);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 1rem;
-  transition: all 0.4s cubic-bezier(0.16,1,0.3,1);
+  background: linear-gradient(145deg, rgba(20,27,34,.92), rgba(13,18,24,.96));
+  border: 1px solid rgba(255,255,255,0.075);
+  border-radius: 1.125rem;
+  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
   overflow: hidden;
-  box-shadow: 0 4px 30px rgba(0,0,0,0.3);
+  box-shadow: 0 14px 38px rgba(0,0,0,0.14);
 }
 .glass-card:hover {
-  border-color: rgba(59,130,246,0.18);
-  transform: translateY(-1px);
-  box-shadow: 0 12px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(59,130,246,0.08);
+  border-color: rgba(159,231,189,0.16);
+  box-shadow: 0 18px 46px rgba(0,0,0,0.2);
 }
 
 /* Keep .dashboard-card as alias for legacy imports */
 .dashboard-card {
-  background: rgba(10,14,23,0.6);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 1rem;
-  transition: all 0.4s cubic-bezier(0.16,1,0.3,1);
+  background: linear-gradient(145deg, rgba(20,27,34,.92), rgba(13,18,24,.96));
+  border: 1px solid rgba(255,255,255,0.075);
+  border-radius: 1.125rem;
+  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
   overflow: hidden;
-  box-shadow: 0 4px 30px rgba(0,0,0,0.3);
+  box-shadow: 0 14px 38px rgba(0,0,0,0.14);
 }
 .dashboard-card:hover {
-  border-color: rgba(59,130,246,0.18);
+  border-color: rgba(159,231,189,0.16);
   transform: translateY(-1px);
   box-shadow: 0 12px 40px rgba(0,0,0,0.4);
 }
+
+.tabular-nums { font-family: 'DM Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.font-mono { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace; }
 
 /* ── Landing page utilities ──────────────────────────────────────────────────── */
 .bg-grid-pattern {
